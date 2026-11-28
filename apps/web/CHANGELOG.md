@@ -1,5 +1,11 @@
 # web
 
+## 1.0.1
+
+### Patch Changes
+
+- [#199](https://github.com/Limatura/tessera/pull/199) [`8b4485d`](https://github.com/Limatura/tessera/commit/8b4485d2e07f300cff4cd421a299ee1542db6e39) Thanks [@sao-coding](https://github.com/sao-coding)! - The upload reveal runs smoothly on phones again. The result's QR code is drawn on a canvas instead of as several hundred separately animated elements, which cost a phone most of every frame while the circle opened; the ripple looks the same. The reveal is back to how it looked before 1.0.0 ([#196](https://github.com/Limatura/tessera/issues/196) changed it and made it slower), and resizing the window or rotating the phone while the result is showing still keeps the page covered.
+
 ## 1.0.0
 
 ### Major Changes
