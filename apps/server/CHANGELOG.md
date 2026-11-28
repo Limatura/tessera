@@ -1,5 +1,35 @@
 # tessera-server
 
+## 1.0.0
+
+### Major Changes
+
+- [#169](https://github.com/Limatura/tessera/pull/169) [`e3f5d5b`](https://github.com/Limatura/tessera/commit/e3f5d5bd312c2fe297fb2c573cf09c7e04ecd79b) Thanks [@sao-coding](https://github.com/sao-coding)! - Tessera 1.0. Anonymous and signed-in sharing, end-to-end encryption, the `tess` command-line client, the browser extension, webhooks and the admin panel are the feature set 1.0 stands for. From here on, a change that breaks the HTTP API (`openapi.json`), a configuration key or an upgrade from the previous version ships only in a new major version. Back up the database before upgrading; downgrades are not supported.
+
+### Minor Changes
+
+- [#169](https://github.com/Limatura/tessera/pull/169) [`e3f5d5b`](https://github.com/Limatura/tessera/commit/e3f5d5bd312c2fe297fb2c573cf09c7e04ecd79b) Thanks [@sao-coding](https://github.com/sao-coding)! - The admin panel has a Logs page for the server log: filter by level, time range and text, follow new lines as they arrive, and open an entry to see all of its fields. The log's retention and minimum level are set under Settings, Logs. It needs the `logs:read` permission, which the owner and admin roles have.
+
+- [#187](https://github.com/Limatura/tessera/pull/187) [`fe29379`](https://github.com/Limatura/tessera/commit/fe29379e553e76d0d4d71a4e9e70fb123322a6a6) Thanks [@sao-coding](https://github.com/sao-coding)! - Bandwidth limits. `bandwidth.upload` / `bandwidth.download` cap every transfer in that direction together, and `bandwidth.upload_per_transfer` / `bandwidth.download_per_transfer` cap each one on its own, in bytes per second (`0`, the default, is unlimited). They cover share uploads (direct, `curl -T` and resumable), share downloads and the speed test, and a change applies to transfers already running. Single-file downloads that are redirected to a signed object-store URL go straight from the store and are not limited. A per-transfer cap is per connection. The new Transfer speed settings page edits them in Mbit/s and suggests half of the last speed test result from this browser as a starting value.
+
+- [#170](https://github.com/Limatura/tessera/pull/170) [`d9060a2`](https://github.com/Limatura/tessera/commit/d9060a2ed06b2472b22650b154ca935e048bf4af) Thanks [@sao-coding](https://github.com/sao-coding)! - `GET /api/v1/capabilities` reports `public_url`, the configured `server.public_url` without its trailing slash, or `null` when it is unset. The uploader configs offered with a new API key use it, so a downloaded config points at the instance's public address instead of whichever host the browser happened to be on.
+
+- [#171](https://github.com/Limatura/tessera/pull/171) [`a93f6f0`](https://github.com/Limatura/tessera/commit/a93f6f083c56af0cc5bfde1cfb2a806ef36df64f) Thanks [@sao-coding](https://github.com/sao-coding)! - Creating an API key that can upload offers a ShareX config (`.sxcu`) with the instance's address and the key already filled in, so setting up ShareX is one double-click. Uploads use the instance's default lifetime. The file holds the key, so keep it as private as the key itself.
+
+- [#172](https://github.com/Limatura/tessera/pull/172) [`b963e59`](https://github.com/Limatura/tessera/commit/b963e593a6198dc506f49dbad401808d36317d9c) Thanks [@sao-coding](https://github.com/sao-coding)! - Creating an API key that can upload also offers `tessera-upload`, a POSIX `sh` script with the instance's address and the key filled in: `tessera-upload report.pdf`, `flameshot gui --raw | tessera-upload --name shot.png`, or `echo hello | tessera-upload` for a note. It prints the link and copies it with whichever of `wl-copy`, `xclip`, `xsel`, `pbcopy` or `clip.exe` exists; on a failed upload it prints the server's error and exits 1, so nothing wrong lands on the clipboard. `TESSERA_URL` and `TESSERA_TOKEN` in the environment override the values in the file, for keeping the key out of it.
+
+- [#181](https://github.com/Limatura/tessera/pull/181) [`3670eb2`](https://github.com/Limatura/tessera/commit/3670eb2e20f4399d0b021ee9a0d990d7f15e38dd) Thanks [@sao-coding](https://github.com/sao-coding)! - A speed test page. `/speed` measures download, upload, latency and jitter against the instance, with a live trace for each direction and a gauge that ends on the measured result; the admin panel has the same test at `/admin/speed`, linked from the sidebar and the command menu. It appears where `speed.enabled` is on, and for signed-out visitors only with `speed.anonymous`. The upload is sent in parts and timed by each reply, so a proxy that buffers the request no longer makes it look instant; all the parts of one run still count as a single test against `speed.max_bytes` and `auth.throttle.speed`, whose settings now sit with the speed test on the Features page instead of the rate limits page.
+
+### Patch Changes
+
+- [#179](https://github.com/Limatura/tessera/pull/179) [`80abdac`](https://github.com/Limatura/tessera/commit/80abdac3aec7498a7f3b75fb7d48971dd578f7aa) Thanks [@sao-coding](https://github.com/sao-coding)! - An audit log: who signed in or failed to, who changed which setting, account, role, invite or API token, and what happened to shares (created, retrieved, downloaded, removed). Admins with the new `audit:read` permission (owner and admin roles) read it at `/admin/audit-log`, filtered by category, outcome, account, target and time, and can export it as CSV; the export is itself recorded. The users and all-shares pages link to the log filtered to one account or share. Entries are kept for `audit.retention_days` (180); share activity can be switched off with `audit.record_share_events`, sign-ins and admin changes cannot. Secrets, invite codes, typed sign-in names and wrong retrieval codes are never recorded, and an anonymous visitor's address is only kept while `share.access_log.enabled` is on.
+
+- [#196](https://github.com/Limatura/tessera/pull/196) [`0fd183d`](https://github.com/Limatura/tessera/commit/0fd183d6d5a50fc20566b71fef1ef6fc2d64fc3a) Thanks [@sao-coding](https://github.com/sao-coding)! - The circle that opens over the page when an upload finishes no longer stutters on phones. It also re-sizes itself when the window is resized or the phone is rotated while the result is showing, instead of leaving part of the page uncovered.
+
+- [#178](https://github.com/Limatura/tessera/pull/178) [`c27f975`](https://github.com/Limatura/tessera/commit/c27f9759995b869dd7b59c00357ec927e03e729e) Thanks [@sao-coding](https://github.com/sao-coding)! - On My shares, a long share name is cut off with an ellipsis instead of widening the table and making the page scroll sideways. The full name is still shown on hover.
+
+- [#194](https://github.com/Limatura/tessera/pull/194) [`1e504ec`](https://github.com/Limatura/tessera/commit/1e504ec29b405e2807adc91d513aa780f80d2a18) Thanks [@sao-coding](https://github.com/sao-coding)! - Security updates: sqlx 0.9.1, which lets the bundled SQLite go up to the release fixing RUSTSEC-2026-0459, and patch releases of `url` (RUSTSEC-2026-0592) and `cookie` (RUSTSEC-2026-0594).
+
 ## 0.3.2
 
 ### Patch Changes
