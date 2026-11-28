@@ -76,6 +76,8 @@
 
 - [#97](https://github.com/Limatura/tessera/pull/97) [`1337da3`](https://github.com/Limatura/tessera/commit/1337da38c3c9f8dbd4d90d0f17fccce409e6ca32) Thanks [@Koimsurai](https://github.com/timo9378)! - The full-screen view signs in without leaving it: from the welcome screen, from a send that needs an account, from the Shares tab, or from the settings. It shows the code, the link and a QR code to approve on any device, waits, and saves the token as `tess login` does. With no instance yet, it asks for the address first.
 
+- [#107](https://github.com/Limatura/tessera/pull/107) [`90bc12e`](https://github.com/Limatura/tessera/commit/90bc12e9e265984aa87814b25bf467cd08a65bf2) Thanks [@Koimsurai](https://github.com/Koimsurai)! - Security update: rustls-webpki 0.103.16 and webpki-roots 1.0.10, for RUSTSEC-2026-0381 and RUSTSEC-2026-0382 (the emSign certificate advisories).
+
 ## 0.2.0
 
 ### Patch Changes
@@ -90,6 +92,10 @@
 
 - [#73](https://github.com/Limatura/tessera/pull/73) [`4aa8f7c`](https://github.com/Limatura/tessera/commit/4aa8f7c4e9284f6ecef69578cea7b3520bdc77d6) Thanks [@Koimsurai](https://github.com/timo9378)! - Adds `tess`, a command-line client: `tess send` (files or a directory, optional end-to-end encryption, resumes an interrupted upload), `tess get`, `tess ls`, `tess rm`, and `tess login`, which signs in through the new `/device` page in the browser. Releases now carry `tess` and server binaries for Linux, macOS and Windows, with an install script. The server also accepts uploads from plain `curl -T` and serves `/llms.txt`.
 
+- [#57](https://github.com/Limatura/tessera/pull/57) [`2f55f94`](https://github.com/Limatura/tessera/commit/2f55f94da0e6e54170ce9870bb32410994351e59) Thanks [@sao-coding](https://github.com/sao-coding)! - The site installs as an app (PWA), with its name and colours taken from the instance's title and appearance. Installed on Android, it shows up in the system share sheet: a photo, file, link or text shared from another app opens Tessera on the matching tab, ready to upload once the lifetime, password and encryption are set. The header has an install button where the browser offers one, and on iOS it explains Share → Add to Home Screen.
+
+- [#75](https://github.com/Limatura/tessera/pull/75) [`30be239`](https://github.com/Limatura/tessera/commit/30be2396cc5053a89a12a804e9e3c06749684818) Thanks [@sao-coding](https://github.com/sao-coding)! - `site.language` is the instance's default language for the web app as well as for share link previews, and can be set in the admin panel under Settings → Site; Simplified Chinese (`zh-CN`) can now be chosen there. A visitor's language cookie and browser language still come first. A visitor whose browser asks for none of the shipped languages used to get Traditional Chinese, and now gets the instance's default (English unless it is changed).
+
 ### Patch Changes
 
 - [#4](https://github.com/Limatura/tessera/pull/4) [`224cb0a`](https://github.com/Limatura/tessera/commit/224cb0aae893298ae1847d8c7016978e1abfc605) Thanks [@sao-coding](https://github.com/sao-coding)! - The retrieval page (`/s`) now draws as many code boxes as `share.code_length` says, instead of a hard-coded 8; `GET /api/v1/capabilities` reports it as `code_length`. The code input asks phones for an ASCII keyboard, and the redundant Continue button is gone (a full code submits on its own). On the login page, Tab now goes username → password → "Forgot password?".
@@ -99,6 +105,8 @@
 ### Minor Changes
 
 - [#73](https://github.com/Limatura/tessera/pull/73) [`4aa8f7c`](https://github.com/Limatura/tessera/commit/4aa8f7c4e9284f6ecef69578cea7b3520bdc77d6) Thanks [@Koimsurai](https://github.com/timo9378)! - Adds `tess`, a command-line client: `tess send` (files or a directory, optional end-to-end encryption, resumes an interrupted upload), `tess get`, `tess ls`, `tess rm`, and `tess login`, which signs in through the new `/device` page in the browser. Releases now carry `tess` and server binaries for Linux, macOS and Windows, with an install script. The server also accepts uploads from plain `curl -T` and serves `/llms.txt`.
+
+- [#57](https://github.com/Limatura/tessera/pull/57) [`2f55f94`](https://github.com/Limatura/tessera/commit/2f55f94da0e6e54170ce9870bb32410994351e59) Thanks [@sao-coding](https://github.com/sao-coding)! - The site installs as an app (PWA), with its name and colours taken from the instance's title and appearance. Installed on Android, it shows up in the system share sheet: a photo, file, link or text shared from another app opens Tessera on the matching tab, ready to upload once the lifetime, password and encryption are set. The header has an install button where the browser offers one, and on iOS it explains Share → Add to Home Screen.
 
 ## 0.1.0-rc.1
 
