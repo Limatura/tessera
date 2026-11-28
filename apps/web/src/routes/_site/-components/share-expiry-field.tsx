@@ -206,13 +206,24 @@ function formatMinutes(minutes: number): string {
   return `≈ ${unitFormat(unit).format(minutes / MINUTES_PER[unit])}`;
 }
 
+// Building an Intl.NumberFormat is slow, and the expiry options format one
+// value each on every render, so keep one per locale and unit.
+const unitFormats = new Map<string, Intl.NumberFormat>();
+
 function unitFormat(unit: Unit): Intl.NumberFormat {
-  return new Intl.NumberFormat(getLocale(), {
-    maximumFractionDigits: 1,
-    style: "unit",
-    unit,
-    unitDisplay: "long",
-  });
+  const locale = getLocale();
+  const key = `${locale}|${unit}`;
+  let format = unitFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat(locale, {
+      maximumFractionDigits: 1,
+      style: "unit",
+      unit,
+      unitDisplay: "long",
+    });
+    unitFormats.set(key, format);
+  }
+  return format;
 }
 
 function unitLabel(unit: Unit): string {

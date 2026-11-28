@@ -87,8 +87,8 @@ export function useSubmitTransition() {
   const hasOrigin = origin !== null;
 
   // The radius only covers the viewport it was measured in: widening the
-  // window (rotating a phone, resizing a desktop) mid-reveal would leave the
-  // page showing past the circle's edge, so re-measure while it is up.
+  // window (rotating a phone, resizing a desktop) while the result is up would
+  // leave the page showing past the circle's edge, so re-measure while it is.
   useEffect(() => {
     if (!hasOrigin) {
       return;
@@ -118,9 +118,7 @@ export function useSubmitTransition() {
     setProgress(0);
 
     try {
-      // XHR progress fires dozens of times a second with fractional values;
-      // only whole-percent changes re-render the panel.
-      const data = await run((percent) => setProgress(Math.floor(percent)));
+      const data = await run(setProgress);
       setResult(data);
       setStatus("done");
       setTimeout(() => setExpanded(true), 250);
