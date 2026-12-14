@@ -171,6 +171,11 @@ Options go in headers: `-H 'X-Share-Expires: 1d'`, `-H 'X-Share-Max-Downloads: 3
 - [Server internals](apps/server/README.md), and the design notes in [docs/](docs/README.md)
 - [API contract](openapi.json), generated from the server code
 
+## Privacy and content guidelines
+
+- [Privacy policy](PRIVACY.md)
+- [Content guidelines and reporting](CONTENT_POLICY.md)
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Security problems go through [SECURITY.md](SECURITY.md), not the issue tracker.

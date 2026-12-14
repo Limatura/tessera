@@ -171,6 +171,11 @@ echo "hello" | curl -T - https://share.example.com/
 - [服务器内部说明](apps/server/README.md)，以及 [docs/](docs/README.md) 中的设计笔记
 - [API 规范](openapi.json)，由服务器代码生成
 
+## 隐私与内容规范
+
+- [隐私政策](PRIVACY.zh-CN.md)
+- [内容规范与举报方式](CONTENT_POLICY.zh-CN.md)
+
 ## 参与贡献
 
 请阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。安全问题请按照 [SECURITY.md](SECURITY.md) 私下报告，不要提交 issue。
