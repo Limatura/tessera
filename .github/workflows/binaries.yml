@@ -195,6 +195,8 @@ jobs:
   install-ps1:
     name: install.ps1
     needs: build
+    # Needs only the Windows archive, so another platform failing does not skip it.
+    if: ${{ !cancelled() }}
     runs-on: windows-2025
     timeout-minutes: 10
     steps:
