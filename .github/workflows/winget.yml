@@ -81,7 +81,8 @@ jobs:
           VERSION: ${{ inputs.version }}
 
       # Komac works the installer out from the zip again for every version, so
-      # check that it is still the portable `tess` command and the released file.
+      # check that it is still the released file and a portable `tess.exe`. winget
+      # names the command after that file; Komac writes no alias.
       - name: Check the manifests
         run: |
           komac update "$PACKAGE" --version "$VERSION" --urls "$URL" --dry-run | tee /tmp/manifests.txt
@@ -89,7 +90,6 @@ jobs:
             "PackageVersion: $VERSION" \
             "NestedInstallerType: portable" \
             "RelativeFilePath: tess.exe" \
-            "PortableCommandAlias: tess" \
             "InstallerUrl: $URL" \
             "InstallerSha256: $SHA256"; do
             grep -qF -- "$line" /tmp/manifests.txt || { echo "::error::manifests lack '$line'"; exit 1; }
