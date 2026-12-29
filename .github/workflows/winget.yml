@@ -1,0 +1,117 @@
+name: winget
+
+# Sends a released `tess` to winget: a pull request to microsoft/winget-pkgs,
+# opened from the Limatura/winget-pkgs fork, that adds the version's manifests.
+# Microsoft validates and merges it there; nothing is on winget before that.
+#
+# Called by `release.yml` once the GitHub Release is public, since the manifest
+# points at its zip. Run it by hand to retry one version. A pull request that
+# touches this file does a dry run on the latest release: no secret, nothing
+# sent.
+#
+# `WINGET_TOKEN` is a classic token with `public_repo`, from an account that can
+# push to the fork; fine-grained tokens cannot open the pull request. If GitHub
+# refuses to create the branch over a missing `workflow` scope, sync the fork on
+# its page and run this again.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version without the leading `v`
+        required: true
+        type: string
+    secrets:
+      WINGET_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Released version without the leading `v`, e.g. 1.0.3
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - ".github/workflows/winget.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  winget:
+    name: tess
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PACKAGE: Limatura.Tess
+      ASSET: tess-windows-x86_64.zip
+      REPO: ${{ github.repository }}
+    steps:
+      # Pinned by hash: the last step gives this binary the token.
+      - name: Install Komac
+        run: |
+          curl -fsSL --retry 3 -o /tmp/komac.tar.gz \
+            "https://github.com/russellbanks/Komac/releases/download/v$KOMAC_VERSION/komac-$KOMAC_VERSION-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$KOMAC_SHA256  /tmp/komac.tar.gz" | sha256sum -c -
+          mkdir /tmp/komac
+          tar -xzf /tmp/komac.tar.gz -C /tmp/komac
+          bin=$(find /tmp/komac -type f -name komac)
+          install -D "$bin" "$HOME/.local/bin/komac"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+        env:
+          KOMAC_VERSION: 2.17.2
+          KOMAC_SHA256: b03b020eec98acfb0b53e284a6e21815b884be33de6785b97e7a120f0e748966
+
+      - name: Find the release
+        id: release
+        run: |
+          version=${VERSION:-$(gh release view --repo "$REPO" --json tagName --jq '.tagName | ltrimstr("v")')}
+          sha256=$(gh release view "v$version" --repo "$REPO" --json assets \
+            --jq '.assets[] | select(.name == env.ASSET) | .digest | ltrimstr("sha256:") | ascii_upcase')
+          if [ -z "$sha256" ]; then
+            echo "::error::v$version has no $ASSET"
+            exit 1
+          fi
+          {
+            echo "version=$version"
+            echo "sha256=$sha256"
+            echo "url=https://github.com/$REPO/releases/download/v$version/$ASSET"
+          } >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+
+      # Komac works the installer out from the zip again for every version, so
+      # check that it is still the released file and a portable `tess.exe`. winget
+      # names the command after that file; Komac writes no alias.
+      - name: Check the manifests
+        run: |
+          komac update "$PACKAGE" --version "$VERSION" --urls "$URL" --dry-run | tee /tmp/manifests.txt
+          for line in \
+            "PackageVersion: $VERSION" \
+            "NestedInstallerType: portable" \
+            "RelativeFilePath: tess.exe" \
+            "InstallerUrl: $URL" \
+            "InstallerSha256: $SHA256"; do
+            grep -qF -- "$line" /tmp/manifests.txt || { echo "::error::manifests lack '$line'"; exit 1; }
+          done
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          NO_COLOR: 1
+          SHA256: ${{ steps.release.outputs.sha256 }}
+          URL: ${{ steps.release.outputs.url }}
+          VERSION: ${{ steps.release.outputs.version }}
+
+      # Sends nothing when winget-pkgs already has a pull request for the version.
+      - name: Open the pull request
+        if: github.event_name != 'pull_request'
+        run: |
+          if [ -z "$GITHUB_TOKEN" ]; then
+            echo "::error::the WINGET_TOKEN secret is not set"
+            exit 1
+          fi
+          komac update "$PACKAGE" --version "$VERSION" --urls "$URL" --submit
+        env:
+          GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          KOMAC_FORK_OWNER: Limatura
+          URL: ${{ steps.release.outputs.url }}
+          VERSION: ${{ steps.release.outputs.version }}
