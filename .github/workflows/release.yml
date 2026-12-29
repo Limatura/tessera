@@ -1,7 +1,8 @@
 name: release
 
 # Builds and publishes one version: the image to GHCR, and a GitHub Release
-# carrying the binaries from `binaries.yml`.
+# carrying the binaries from `binaries.yml`. `winget.yml` then sends `tess` to
+# winget.
 # Called by `version.yml` after it tags `v<version>`; run it by hand only to
 # retry a release whose tag already exists.
 #
@@ -15,6 +16,9 @@ on:
         description: Version without the leading `v`
         required: true
         type: string
+    secrets:
+      WINGET_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       version:
@@ -185,3 +189,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
+
+  # Last, and nothing waits for it: a failure here leaves the release published.
+  # Not for a pre-release, which winget would offer to everyone as an upgrade.
+  winget:
+    name: winget
+    needs: github-release
+    if: ${{ !contains(inputs.version, '-') }}
+    uses: ./.github/workflows/winget.yml
+    with:
+      version: ${{ inputs.version }}
+    secrets:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
