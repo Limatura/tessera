@@ -16,6 +16,7 @@ use crate::{
     db::repository::{
         access_event::AccessEventRepository,
         api_token::ApiTokenRepository,
+        audit_event::AuditEventRepository,
         invite::InviteRepository,
         oidc::OidcRepository,
         password_reset::PasswordResetRepository,
@@ -89,6 +90,8 @@ pub struct AppState {
     /// Recorded retrievals, when the operator has asked for them. Written only
     /// while `share.access_log.enabled` is on.
     pub events: AccessEventRepository,
+    /// The audit log: who did what. See [`crate::audit`].
+    pub audit: AuditEventRepository,
     /// Outstanding password reset links.
     pub resets: PasswordResetRepository,
     /// One row per day of what the instance held, for the dashboard's trend.
@@ -117,6 +120,11 @@ pub struct AppState {
     /// Announced by the scanner after each verdict, for the streams that
     /// push a share's scan state to its uploader.
     pub scan_changes: crate::topic::Topic<crate::scan::Change>,
+    /// Webhooks, and the events on their way to them.
+    pub webhooks: crate::db::repository::webhook::WebhookRepository,
+    /// Wakes the webhook worker once an event is queued, so it goes out now
+    /// and not at the next interval.
+    pub webhook_wake: Arc<tokio::sync::Notify>,
     /// Whether the scanner is answering, as the worker last saw.
     pub scanner_health: crate::scan::health::ScannerHealth,
     /// The log files under `server.data_dir`, and the lines being written.
@@ -142,6 +150,11 @@ pub struct AppState {
     /// on restart; see [`Throttles`] for why, and why there is more than one
     /// counter.
     pub throttles: Arc<Throttles>,
+    /// Upload tests in progress, so the parts of one test count as one. See
+    /// [`Runs`](crate::api::speed::Runs).
+    pub speed_runs: Arc<crate::api::speed::Runs>,
+    /// The server-wide clocks for `bandwidth.*`. See [`crate::bandwidth`].
+    pub bandwidth: Arc<crate::bandwidth::Limits>,
     /// The stored backends, and the key that opens them.
     ///
     /// Holds the sealer, so the one place that can read a credential is the one
@@ -403,8 +416,14 @@ impl AppState {
             tokens: ApiTokenRepository::new(db.clone()),
             shares: ShareRepository::new(db.clone()),
             tickets: ShareTicketRepository::new(db.clone()),
+            webhooks: crate::db::repository::webhook::WebhookRepository::new(
+                db.clone(),
+                sealer.clone(),
+            ),
+            webhook_wake: Arc::new(tokio::sync::Notify::new()),
             settings: SettingRepository::new(db.clone(), sealer),
             events: AccessEventRepository::new(db.clone()),
+            audit: AuditEventRepository::new(db.clone()),
             uploads: UploadRepository::new(db.clone()),
             assets: Arc::new(assets),
             oidc: Arc::new(crate::auth::oidc::discovery::Discovery::default()),
@@ -429,6 +448,8 @@ impl AppState {
             )),
             proxies: Arc::new(ArcSwap::from_pointee(config.server.proxy_trust())),
             throttles: Arc::new(Throttles::from_config(&config.auth.throttle)),
+            speed_runs: Arc::default(),
+            bandwidth: Arc::default(),
             config: Arc::new(ArcSwap::from(config)),
             db,
             storage_backends,

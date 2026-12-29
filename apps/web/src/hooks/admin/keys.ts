@@ -9,7 +9,14 @@
 export const adminKeys = {
   all: ["admin"] as const,
 
+  /** Every page of the audit log; `auditEventsList` is one filtered list. */
+  auditEvents: () => ["admin", "audit-events"] as const,
+  auditEventsList: (filters: Record<string, string | undefined>) =>
+    ["admin", "audit-events", filters] as const,
+
   invites: () => ["admin", "invites"] as const,
+
+  logFiles: () => ["admin", "logs", "files"] as const,
 
   ogLayoutCheck: (layout: string) =>
     ["admin", "og-layout-check", layout] as const,
@@ -39,4 +46,6 @@ export const adminKeys = {
   users: () => ["admin", "users"] as const,
   usersPage: (offset: number, includeDeleted: boolean) =>
     ["admin", "users", { includeDeleted, offset }] as const,
+
+  webhooks: () => ["admin", "webhooks"] as const,
 };

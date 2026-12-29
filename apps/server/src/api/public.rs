@@ -375,6 +375,7 @@ async fn download(
     // Read before `permit`, for the reason `raw` gives.
     let content = narrowed(state.shares.content_of(&share).await?, query.file)?;
     crate::scan::release(&state, &content)?;
+    crate::upload::blocked::release(&state, &content)?;
     let payload = permit(
         &state,
         &share,
@@ -595,6 +596,7 @@ async fn segments(
     permit(&state, &share, &headers, None, &Method::HEAD, &source).await?;
     let content = narrowed(state.shares.content_of(&share).await?, query.file)?;
     crate::scan::release(&state, &content)?;
+    crate::upload::blocked::release(&state, &content)?;
     let (file, pieces) = direct_file(&state, &share, &content).ok_or(Error::NotFound)?;
     Ok(axum::Json(SegmentsResponse {
         size_bytes: file.size_bytes,
@@ -628,6 +630,7 @@ async fn segment(
     permit(&state, &share, &headers, None, &Method::HEAD, &source).await?;
     let content = narrowed(state.shares.content_of(&share).await?, query.file)?;
     crate::scan::release(&state, &content)?;
+    crate::upload::blocked::release(&state, &content)?;
     let (_, pieces) = direct_file(&state, &share, &content).ok_or(Error::NotFound)?;
     let piece = pieces.get(index).ok_or(Error::NotFound)?;
 
@@ -898,7 +901,11 @@ async fn serve(
     });
     let body = match payload {
         Payload::Headers => Body::empty(),
-        Payload::Content => read_range(state, share, content, range, format).await?,
+        Payload::Content => crate::bandwidth::limit(
+            state,
+            crate::bandwidth::Direction::Download,
+            read_range(state, share, content, range, format).await?,
+        ),
     };
     let mut response = (status, body).into_response();
     let out = response.headers_mut();
@@ -983,7 +990,7 @@ async fn permit(
         return Ok(Payload::Content);
     }
     gate::unlock(state, share, headers, source).await?;
-    gate::spend(state, share).await?;
+    gate::spend(state, share, headers, source).await?;
     record_access(state, share, headers, source).await;
     Ok(Payload::Content)
 }
@@ -1004,6 +1011,41 @@ async fn permit(
 /// into an outage on the one path that has to work. It is logged and the
 /// download continues.
 async fn record_access(state: &AppState, share: &Share, headers: &HeaderMap, source: &str) {
+    // The audit entry, in the background: reading what the share holds is
+    // one more query, and a download must not wait on bookkeeping.
+    {
+        let state = state.clone();
+        let share_id = share.id;
+        let share = share.clone();
+        let request = crate::audit::Request::new(source, headers);
+        tokio::spawn(async move {
+            let (files, size_bytes) = match state.shares.content_of(&share).await {
+                Ok(content) => (
+                    content
+                        .files()
+                        .iter()
+                        .map(|file| {
+                            serde_json::json!({ "name": file.filename, "size_bytes": file.size_bytes })
+                        })
+                        .collect::<Vec<_>>(),
+                    Some(content.size_bytes()),
+                ),
+                Err(_) => (Vec::new(), None),
+            };
+            crate::audit::Event::success(
+                crate::audit::action::SHARE_DOWNLOAD,
+                crate::audit::Actor::anonymous(),
+            )
+            .on(crate::audit::Target::Share(share_id))
+            .with(serde_json::json!({
+                "kind": share.kind.as_str(),
+                "size_bytes": size_bytes,
+                "files": files,
+            }))
+            .record(&state, &request)
+            .await;
+        });
+    }
     if !state.config().share.access_log.enabled {
         return;
     }
@@ -1614,6 +1656,7 @@ mod tests {
             segments: Vec::new(),
             filename: filename.map(str::to_owned),
             content_type: None,
+            detected_type: None,
             sealed_name: None,
             scan: None,
             size_bytes: 0,
@@ -1629,6 +1672,7 @@ mod tests {
                 segments: Vec::new(),
                 filename: Some("one.txt".to_owned()),
                 content_type: None,
+                detected_type: None,
                 sealed_name: None,
                 scan: None,
                 size_bytes: 5,
@@ -1638,6 +1682,7 @@ mod tests {
                 segments: Vec::new(),
                 filename: Some("two.txt".to_owned()),
                 content_type: None,
+                detected_type: None,
                 sealed_name: None,
                 scan: None,
                 size_bytes: 7,

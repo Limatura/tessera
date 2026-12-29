@@ -407,11 +407,13 @@ describe("shareSettingsSchema", () => {
   const valid = {
     accessLogEnabled: false,
     accessLogRetentionDays: 0,
+    blockedExtensions: "",
     codeLength: CODE_LENGTH_MIN,
     encryption: false,
     inlineThresholdBytes: 0,
     maxTextBytes: 1,
     retainAfterDeathHours: 0,
+    stripMetadata: true,
     ticketIdleHours: 1,
     ticketTtlHours: 1,
     uploadSessionTtlHours: 1,

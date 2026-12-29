@@ -46,6 +46,7 @@ use crate::{
         extract::{ApiJson, ApiPath, ApiQuery},
         gate, patched, sealed,
     },
+    audit::{Actor, Event, Request, Target, action},
     auth::{
         extract::{ClientAddress, CurrentUser, MaybeUser},
         password,
@@ -364,11 +365,12 @@ fn format_timestamp(value: OffsetDateTime) -> String {
 pub async fn create(
     State(state): State<AppState>,
     MaybeUser(current): MaybeUser,
+    request: Request,
     ApiQuery(params): ApiQuery<CreateShareParams>,
     headers: HeaderMap,
     body: Body,
 ) -> Result<Response> {
-    let response = create_share(&state, current, params, &headers, body).await?;
+    let response = create_share(&state, current, &request, params, &headers, body).await?;
     Ok((StatusCode::CREATED, Json(response)).into_response())
 }
 
@@ -381,6 +383,7 @@ pub async fn create(
 pub(crate) async fn create_share(
     state: &AppState,
     current: Option<CurrentUser>,
+    request: &Request,
     mut params: CreateShareParams,
     headers: &HeaderMap,
     body: Body,
@@ -426,15 +429,7 @@ pub(crate) async fn create_share(
     // bytes are in the store and in no table, so dropping the guard there lets
     // another upload claim room that is already spent. That was the
     // `[201, 201]` this fixed.
-    let (
-        Ingested {
-            storage,
-            size_bytes,
-            inline,
-            segments,
-        },
-        _arriving,
-    ) = ingest(
+    let (ingested, _arriving) = ingest(
         state,
         Ingest {
             id,
@@ -447,7 +442,7 @@ pub(crate) async fn create_share(
     .await?;
 
     // Nothing to hand out, and the retrieval code it would occupy is not free.
-    if size_bytes == 0 {
+    if ingested.size_bytes == 0 {
         return Err(Error::new(ErrorCode::BodyEmpty));
     }
 
@@ -486,21 +481,29 @@ pub(crate) async fn create_share(
 
     let scan = crate::scan::initial(state, encryption.is_some());
     let content = match kind {
-        ShareKind::File => NewContent::File(NewFile {
-            segments,
-            filename,
-            // What the uploader claimed. Recorded but never echoed; serving an
-            // attacker-chosen media type back turns a `text/html` upload into
-            // stored XSS on our own origin.
-            content_type: recorded_type(encryption.is_some(), headers),
-            sealed_name,
-            scan,
-            size_bytes,
-            storage,
-        }),
-        ShareKind::Text | ShareKind::Link => written(kind, language, inline, scan)?,
+        ShareKind::File => NewContent::File(
+            crate::upload::blocked::admit(
+                state,
+                NewFile {
+                    segments: ingested.segments,
+                    filename,
+                    // What the uploader claimed. Recorded but never echoed;
+                    // serving an attacker-chosen media type back turns a
+                    // `text/html` upload into stored XSS on our own origin.
+                    content_type: recorded_type(encryption.is_some(), headers),
+                    detected_type: None,
+                    sealed_name,
+                    scan,
+                    size_bytes: ingested.size_bytes,
+                    storage: ingested.storage,
+                },
+            )
+            .await?,
+        ),
+        ShareKind::Text | ShareKind::Link => written(kind, language, ingested.inline, scan)?,
     };
-    let share = insert_with_fresh_code(state, share, &content).await?;
+    let actor = Actor::maybe(current.as_ref());
+    let share = insert_with_fresh_code(state, share, &content, actor, request).await?;
     let content = state.shares.content_of(&share).await?;
     Ok(ShareResponse::from_share(
         &share,
@@ -653,6 +656,9 @@ fn described(state: &AppState, params: &mut CreateShareParams) -> Result<Describ
             ("sealed_details", described.sealed_details.is_some()),
         ],
     )?;
+    if described.kind == ShareKind::File {
+        crate::upload::blocked::check_name(state, described.filename.as_deref())?;
+    }
     Ok(described)
 }
 
@@ -833,6 +839,7 @@ pub async fn list(
 pub async fn delete(
     State(state): State<AppState>,
     MaybeUser(current): MaybeUser,
+    request: Request,
     ApiPath(code): ApiPath<String>,
     headers: HeaderMap,
 ) -> Result<StatusCode> {
@@ -861,6 +868,18 @@ pub async fn delete(
     // orphan the sweep can still find by listing.
     remove_objects(&state, share.id).await?;
     state.shares.delete(share.id).await?;
+    // The account when it was the owner's; anonymous when it was the
+    // management token, which identifies a share, not a person.
+    let actor = if owns {
+        Actor::maybe(current.as_ref())
+    } else {
+        Actor::anonymous()
+    };
+    Event::success(action::SHARE_DELETE, actor)
+        .on(Target::Share(share.id))
+        .with(serde_json::json!({ "reason": "owner" }))
+        .record(&state, &request)
+        .await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -1108,6 +1127,7 @@ pub struct DeleteShareFailure {
 pub async fn delete_many(
     State(state): State<AppState>,
     current: CurrentUser,
+    request: Request,
     ApiJson(body): ApiJson<DeleteSharesRequest>,
 ) -> Result<Json<DeleteSharesResponse>> {
     current.require(Permission::SharesDelete)?;
@@ -1116,7 +1136,7 @@ pub async fn delete_many(
     let mut deleted = Vec::new();
     let mut failed = Vec::new();
     for code in codes {
-        match delete_own(&state, &current, &code).await {
+        match delete_own(&state, &current, &request, &code).await {
             Ok(()) => deleted.push(code),
             Err(error) => {
                 if error.code() != ErrorCode::NotFound {
@@ -1133,7 +1153,12 @@ pub async fn delete_many(
 }
 
 /// One share of a batch: the caller's, or `not_found`.
-async fn delete_own(state: &AppState, current: &CurrentUser, code: &str) -> Result<()> {
+async fn delete_own(
+    state: &AppState,
+    current: &CurrentUser,
+    request: &Request,
+    code: &str,
+) -> Result<()> {
     let code = RetrievalCode::parse(code).map_err(|_| Error::NotFound)?;
     let share = state
         .shares
@@ -1147,6 +1172,11 @@ async fn delete_own(state: &AppState, current: &CurrentUser, code: &str) -> Resu
     }
     remove_objects(state, share.id).await?;
     state.shares.delete(share.id).await?;
+    Event::success(action::SHARE_DELETE, Actor::of(current))
+        .on(Target::Share(share.id))
+        .with(serde_json::json!({ "reason": "owner" }))
+        .record(state, request)
+        .await;
     Ok(())
 }
 
@@ -2202,12 +2232,15 @@ async fn ingest_into<'a>(
     let mut backend_key: Option<String> = None;
 
     let stall = state.config().server.upload_stall();
+    let mut throttle = crate::bandwidth::Throttle::new(state, crate::bandwidth::Direction::Upload);
 
     while let Some(frame) = next_frame(&mut body, stall).await? {
         let Ok(chunk) = frame.into_data() else {
             // Trailers carry no content; a body that is only trailers is empty.
             continue;
         };
+        // Outside `next_frame`'s timer: our own turn is not the client's silence.
+        throttle.pass(chunk.len()).await;
         size_bytes = size_bytes.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
         if size_bytes > limit {
             return Err(Error::new(ErrorCode::PayloadTooLarge).with_detail("limit_bytes", limit));
@@ -2501,7 +2534,10 @@ pub(crate) async fn create_from_file(
         updated_at: now,
     };
     let content = NewContent::File(file);
-    let share = insert_with_fresh_code(state, share, &content).await?;
+    // A resumable upload is finished by whichever request sent its last part,
+    // so there is no one request to place it by; the owner is still known.
+    let actor = user_id.map_or_else(Actor::anonymous, Actor::user);
+    let share = insert_with_fresh_code(state, share, &content, actor, &Request::none()).await?;
     let stored = state.shares.content_of(&share).await?;
     Ok(ShareResponse::from_share(
         &share,
@@ -2537,6 +2573,8 @@ async fn insert_with_fresh_code(
     state: &AppState,
     mut share: Share,
     content: &NewContent,
+    actor: Actor,
+    request: &Request,
 ) -> Result<Share> {
     for _ in 0..CODE_ATTEMPTS {
         share.code = generate_code(state.config().share.code_length)?;
@@ -2544,6 +2582,27 @@ async fn insert_with_fresh_code(
             Ok(()) => {
                 // What was just stored may be waiting on the scanner.
                 state.scan_wake.notify_one();
+                let size_bytes = match content {
+                    NewContent::File(file) => file.size_bytes,
+                    NewContent::Text { body, .. } => u64::try_from(body.len()).unwrap_or(u64::MAX),
+                };
+                Event::success(action::SHARE_CREATE, actor)
+                    .on(Target::Share(share.id))
+                    .with(serde_json::json!({
+                        "kind": share.kind.as_str(),
+                        "size_bytes": size_bytes,
+                        "expires_at": share.expires_at.map(format_timestamp),
+                        "max_retrievals": share.use_limit,
+                    }))
+                    .record(state, request)
+                    .await;
+                crate::webhook::announce(
+                    state,
+                    crate::db::repository::webhook::Event::Created,
+                    &share,
+                    None,
+                )
+                .await;
                 return Ok(share);
             }
             Err(error) => {
@@ -3001,6 +3060,7 @@ pub async fn describe(
     responses(
         (status = 200, description = "Authorised", body = TicketResponse),
         (status = 401, description = "Wrong password", body = crate::error::ErrorBody),
+        (status = 403, description = "A file of a type this instance does not share", body = crate::error::ErrorBody),
         (status = 404, description = "No such code", body = crate::error::ErrorBody),
         (status = 410, description = "Expired or exhausted", body = crate::error::ErrorBody),
         (status = 423, description = "Still being checked for malware; `Retry-After` says when to ask again", body = crate::error::ErrorBody),
@@ -3018,9 +3078,11 @@ pub async fn unlock(
     gate::unlock(&state, &share, &headers, &source).await?;
     // And the scan: a ticket for content that cannot be served yet would use up
     // a one-time share for nothing.
-    crate::scan::release(&state, &state.shares.content_of(&share).await?)?;
+    let content = state.shares.content_of(&share).await?;
+    crate::scan::release(&state, &content)?;
+    crate::upload::blocked::release(&state, &content)?;
 
-    let secret = gate::spend(&state, &share).await?;
+    let secret = gate::spend(&state, &share, &headers, &source).await?;
     let expires_at = OffsetDateTime::now_utc().saturating_add(
         time::Duration::try_from(state.config().share.ticket_ttl())
             .unwrap_or_else(|_| time::Duration::days(1)),
@@ -3209,6 +3271,7 @@ pub async fn add_file(
         &[("filename", filename.is_some())],
         &[("sealed_name", sealed_name.is_some())],
     )?;
+    crate::upload::blocked::check_name(&state, filename.as_deref())?;
     let now = OffsetDateTime::now_utc();
     // The share's owner, not the caller. A management token lets an
     // account-less uploader append to a member's share, and the bytes land
@@ -3238,22 +3301,18 @@ pub async fn add_file(
     )
     .await?;
 
-    state
-        .shares
-        .append_file(
-            share.id,
-            &NewFile {
-                segments,
-                filename,
-                content_type: recorded_type(share.encryption.is_some(), &headers),
-                sealed_name,
-                scan: crate::scan::initial(&state, share.encryption.is_some()),
-                size_bytes,
-                storage,
-            },
-            now,
-        )
-        .await?;
+    let file = NewFile {
+        segments,
+        filename,
+        content_type: recorded_type(share.encryption.is_some(), &headers),
+        detected_type: None,
+        sealed_name,
+        scan: crate::scan::initial(&state, share.encryption.is_some()),
+        size_bytes,
+        storage,
+    };
+    let file = crate::upload::blocked::admit(&state, file).await?;
+    state.shares.append_file(share.id, &file, now).await?;
     state.scan_wake.notify_one();
 
     let content = state.shares.content_of(&share).await?;

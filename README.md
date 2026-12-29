@@ -14,6 +14,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a>
 </p>
 
+<p align="center">
+  <a href="https://railway.com/deploy/tessera"><img src="https://railway.com/button.svg" alt="Deploy on Railway" /></a>
+  <a href="https://weeny.cloud/deploy/tessera"><img src="https://weeny.cloud/deploy-on-weeny-cloud.svg" alt="Deploy on Weeny Cloud" /></a>
+</p>
+
 https://github.com/user-attachments/assets/f1c95b78-8561-4184-9616-c57e3fa3bc5a
 
 <p align="center">
@@ -165,6 +170,11 @@ Options go in headers: `-H 'X-Share-Expires: 1d'`, `-H 'X-Share-Max-Downloads: 3
 - [User and operator guide](https://github.com/Limatura/tessera-docs)
 - [Server internals](apps/server/README.md), and the design notes in [docs/](docs/README.md)
 - [API contract](openapi.json), generated from the server code
+
+## Privacy and content guidelines
+
+- [Privacy policy](PRIVACY.md)
+- [Content guidelines and reporting](CONTENT_POLICY.md)
 
 ## Contributing
 

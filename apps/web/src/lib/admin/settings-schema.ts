@@ -6,6 +6,12 @@ import {
 import { z } from "zod";
 
 import {
+  MIN_BANDWIDTH_BYTES,
+  bytesToMbps,
+  mbpsToBytes,
+} from "@/lib/admin/bandwidth";
+import { LOG_LEVELS } from "@/lib/admin/log-entries";
+import {
   PASSWORD_MAX_CEILING,
   PASSWORD_MIN_FLOOR,
 } from "@/lib/api/password-policy";
@@ -456,7 +462,7 @@ export type NetworkSettingsValues = z.infer<typeof networkSettingsSchema>;
 // Rate limits: auth.throttle.*
 
 /**
- * Nine counters protecting different things, each `{max_attempts, window_secs}`.
+ * Eight counters protecting different things, each `{max_attempts, window_secs}`.
  * Neither value may be 0: zero attempts locks everyone out (for `source`, the
  * whole machine), and a zero-second window never blocks anything. The order is
  * the display order: `source`, with the widest effect, first, the rest grouped
@@ -470,7 +476,6 @@ export const THROTTLE_COUNTERS = [
   "reset",
   "registration",
   "verification",
-  "speed",
   "pwned",
 ] as const;
 
@@ -521,8 +526,6 @@ export const throttleSettingsSchema = z.object({
   shareWindowSecs: throttleWindow(),
   sourceMaxAttempts: throttleAttempts(),
   sourceWindowSecs: throttleWindow(),
-  speedMaxAttempts: throttleAttempts(),
-  speedWindowSecs: throttleWindow(),
   verificationMaxAttempts: throttleAttempts(),
   verificationWindowSecs: throttleWindow(),
 });
@@ -627,6 +630,10 @@ export const shareSettingsSchema = z
       }),
     // features.encryption
     encryption: z.boolean(),
+    // share.blocked_extensions: string[] on the server, one per line in the form
+    blockedExtensions: z.string(),
+    // share.strip_metadata
+    stripMetadata: z.boolean(),
     // share.access_log.enabled
     accessLogEnabled: z.boolean(),
     // share.access_log.retention_days: cannot be 0 while enabled
@@ -686,6 +693,16 @@ export const featureSettingsSchema = z.object({
   accounts: z.boolean(),
   // features.admin
   admin: z.boolean(),
+  // speed.anonymous
+  speedAnonymous: z.boolean(),
+  // speed.enabled
+  speedEnabled: z.boolean(),
+  // auth.throttle.speed.max_attempts: tests one source may run per window
+  speedMaxAttempts: throttleAttempts(),
+  // speed.max_bytes; the server refuses 0 while the test is on
+  speedMaxBytes: z.number().int().min(1),
+  // auth.throttle.speed.window_secs: how long before a spent test comes back
+  speedWindowSecs: throttleWindow(),
 });
 
 export type FeatureSettingsValues = z.infer<typeof featureSettingsSchema>;
@@ -702,3 +719,76 @@ export const ogCardSettingsSchema = z.object({
 });
 
 export type OgCardSettingsValues = z.infer<typeof ogCardSettingsSchema>;
+
+// Server log: logs.*
+
+/** Upper bound of `logs.retention_days`, `LogsConfig::MAX_RETENTION_DAYS` on the server. */
+export const LOG_RETENTION_MAX_DAYS = 90;
+
+/** Upper bound of `audit.retention_days`, `AuditConfig::MAX_RETENTION_DAYS` on the server. */
+export const AUDIT_RETENTION_MAX_DAYS = 3650;
+
+export const logsSettingsSchema = z.object({
+  // audit.retention_days: how long the audit log keeps an entry
+  auditRetentionDays: z
+    .number()
+    .int()
+    .min(1, {
+      error: () =>
+        m.settings_schema_audit_retention_range({
+          max: AUDIT_RETENTION_MAX_DAYS,
+        }),
+    })
+    .max(AUDIT_RETENTION_MAX_DAYS, {
+      error: () =>
+        m.settings_schema_audit_retention_range({
+          max: AUDIT_RETENTION_MAX_DAYS,
+        }),
+    }),
+  // audit.record_share_events: sign-ins and admin changes are always recorded
+  auditRecordShareEvents: z.boolean(),
+  // logs.min_level: the least severe line written to the files
+  minLevel: z.enum(LOG_LEVELS),
+  // logs.retention_days
+  retentionDays: z
+    .number()
+    .int()
+    .min(1, {
+      error: () =>
+        m.settings_schema_logs_retention_range({ max: LOG_RETENTION_MAX_DAYS }),
+    })
+    .max(LOG_RETENTION_MAX_DAYS, {
+      error: () =>
+        m.settings_schema_logs_retention_range({ max: LOG_RETENTION_MAX_DAYS }),
+    }),
+});
+
+export type LogsSettingsValues = z.infer<typeof logsSettingsSchema>;
+
+// Transfer speed: bandwidth.*
+//
+// Edited in Mbit/s and stored in bytes per second; the form converts. 0 is
+// unlimited, anything else must reach the server's 1 KiB/s floor.
+
+function bandwidthMbps() {
+  return z
+    .number()
+    .min(0)
+    .refine((mbps) => mbps === 0 || mbpsToBytes(mbps) >= MIN_BANDWIDTH_BYTES, {
+      error: () =>
+        m.settings_bandwidth_min({ mbps: bytesToMbps(MIN_BANDWIDTH_BYTES) }),
+    });
+}
+
+export const bandwidthSettingsSchema = z.object({
+  // bandwidth.download
+  download: bandwidthMbps(),
+  // bandwidth.download_per_transfer
+  downloadPerTransfer: bandwidthMbps(),
+  // bandwidth.upload
+  upload: bandwidthMbps(),
+  // bandwidth.upload_per_transfer
+  uploadPerTransfer: bandwidthMbps(),
+});
+
+export type BandwidthSettingsValues = z.infer<typeof bandwidthSettingsSchema>;

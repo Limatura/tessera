@@ -1,10 +1,14 @@
 import {
   IconDashboard,
   IconDatabase,
+  IconFileText,
+  IconGauge,
+  IconHistory,
   IconKey,
   IconSettings,
   IconShieldLock,
   IconUsers,
+  IconWebhook,
 } from "@tabler/icons-react";
 import { useSession } from "@tessera/auth/hooks";
 import type * as React from "react";
@@ -80,6 +84,30 @@ function adminNavGroups(): AdminNavGroup[] {
           permission: PERMISSIONS.rolesRead,
           title: m.nav_roles(),
           url: "/admin/roles",
+        },
+        {
+          icon: <IconWebhook />,
+          permission: PERMISSIONS.settingsRead,
+          title: m.nav_webhooks(),
+          url: "/admin/webhooks",
+        },
+        {
+          icon: <IconFileText />,
+          permission: PERMISSIONS.logsRead,
+          title: m.nav_logs(),
+          url: "/admin/logs",
+        },
+        {
+          icon: <IconGauge />,
+          permission: PERMISSIONS.settingsRead,
+          title: m.nav_speed_test(),
+          url: "/admin/speed",
+        },
+        {
+          icon: <IconHistory />,
+          permission: PERMISSIONS.auditRead,
+          title: m.nav_audit_log(),
+          url: "/admin/audit-log",
         },
         {
           icon: <IconSettings />,

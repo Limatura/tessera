@@ -430,6 +430,148 @@ expression: document
         ],
         "type": "object"
       },
+      "AuditActor": {
+        "description": "Who did it, with enough to show without another request.",
+        "properties": {
+          "display_name": {
+            "description": "What to call them: the username.",
+            "type": "string"
+          },
+          "email": {
+            "description": "Their address. Empty once the account has been removed and scrubbed.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The account's id.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "email"
+        ],
+        "type": "object"
+      },
+      "AuditEventPage": {
+        "description": "A page of `GET /admin/audit-events`, newest first.",
+        "properties": {
+          "items": {
+            "description": "The entries.",
+            "items": {
+              "$ref": "#/components/schemas/AuditEventResponse"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "description": "Pass back as `cursor` for older entries. `null` when there are none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "AuditEventResponse": {
+        "description": "One entry.",
+        "properties": {
+          "action": {
+            "description": "What was done, such as `share.create`.",
+            "example": "share.create",
+            "type": "string"
+          },
+          "actor": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AuditActor",
+                "description": "The account that did it, when one did and it can still be read."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actor_kind": {
+            "description": "`anonymous`, `user`, `api_token` or `system`.",
+            "example": "user",
+            "type": "string"
+          },
+          "actor_user_id": {
+            "description": "The account's id, kept even when the account can no longer be read.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "api_token_id": {
+            "description": "The token it was done with.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "Identifier, sortable by when it was written.",
+            "type": "string"
+          },
+          "ip_address": {
+            "description": "Where it came from, when there is an honest answer and it was kept.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metadata": {
+            "description": "Whatever this action recorded.",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "occurred_at": {
+            "description": "When it happened, RFC 3339.",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "`success` or `failure`.",
+            "example": "success",
+            "type": "string"
+          },
+          "target_id": {
+            "description": "Which one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target_type": {
+            "description": "What kind of thing it was done to.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "user_agent": {
+            "description": "What the client called itself.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "occurred_at",
+          "action",
+          "outcome",
+          "actor_kind"
+        ],
+        "type": "object"
+      },
       "AuthenticationCredential": {
         "description": "A sign-in answer, as `PublicKeyCredential.toJSON()` writes it.",
         "properties": {
@@ -745,6 +887,14 @@ expression: document
             "description": "Whether this instance can send a password reset link.\n\n`false` when no relay is configured, the default. A client that\ndrew the \"forgot password\" link regardless would send people to an\nendpoint answering 404, so this is the difference between a missing\nfeature and a broken one.",
             "type": "boolean"
           },
+          "public_url": {
+            "description": "`server.public_url` without a trailing slash, or `null` when the\noperator left it empty and links are built from each request's `Host`.\n\nFor a client that writes this instance's address into something that\noutlives the page, such as a ShareX config: the address the browser\nhappens to be on can be a proxy's internal name.",
+            "example": "https://share.example.com",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "registration": {
             "$ref": "#/components/schemas/RegistrationPolicy",
             "description": "Who may create an account. Meaningless when\n[`accounts`](Self::accounts) is `false`."
@@ -939,7 +1089,8 @@ expression: document
         "enum": [
           "shares",
           "access_log_entries",
-          "login_history"
+          "login_history",
+          "audit_entries"
         ],
         "type": "string"
       },
@@ -1012,6 +1163,40 @@ expression: document
         ],
         "type": "object"
       },
+      "CreateWebhookRequest": {
+        "additionalProperties": false,
+        "description": "Body of `POST /webhooks` and `POST /admin/webhooks`.",
+        "properties": {
+          "events": {
+            "description": "What to send: any of `share.created`, `share.downloaded`,\n`share.expired`.",
+            "example": [
+              "share.downloaded"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "format": {
+            "description": "`json`, the default, or `discord` for a Discord channel's webhook URL.",
+            "example": "json",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "Where to send events. `http` or `https`; an account's must be a public\naddress.",
+            "example": "https://example.com/hooks/tessera",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "events"
+        ],
+        "type": "object"
+      },
       "CreatedInviteResponse": {
         "allOf": [
           {
@@ -1055,6 +1240,28 @@ expression: document
           }
         ],
         "description": "A newly issued token. The only response that ever carries the secret."
+      },
+      "CreatedWebhookResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WebhookResponse",
+            "description": "The webhook, as a listing describes it."
+          },
+          {
+            "properties": {
+              "secret": {
+                "description": "What each body is signed with, as Standard Webhooks describes: the\n`webhook-signature` header is an HMAC-SHA256 of\n`{webhook-id}.{webhook-timestamp}.{body}`, keyed with the base64 after\n`whsec_`.\n\n**Shown once.**",
+                "example": "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+                "type": "string"
+              }
+            },
+            "required": [
+              "secret"
+            ],
+            "type": "object"
+          }
+        ],
+        "description": "A newly added webhook. The only response that carries the secret."
       },
       "CreationOptions": {
         "description": "`PublicKeyCredentialCreationOptionsJSON`.",
@@ -1291,6 +1498,73 @@ expression: document
         "required": [
           "deleted",
           "failed"
+        ],
+        "type": "object"
+      },
+      "DeliveryResponse": {
+        "description": "One event sent, or being sent, to a webhook.",
+        "properties": {
+          "attempts": {
+            "description": "How many times it has been sent.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "created_at": {
+            "description": "When the event happened.",
+            "type": "string"
+          },
+          "delivered_at": {
+            "description": "When the receiver accepted it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event": {
+            "description": "Which event.",
+            "example": "share.downloaded",
+            "type": "string"
+          },
+          "id": {
+            "description": "Stable identifier, sent as the `webhook-id` header.",
+            "type": "string"
+          },
+          "last_error": {
+            "description": "Why the last attempt failed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "last_status": {
+            "description": "The status the receiver last answered with.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "next_attempt_at": {
+            "description": "When it is tried next, while it is pending.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "`pending` while it is still being tried, then `delivered` or `failed`.",
+            "example": "delivered",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "state",
+          "attempts",
+          "created_at"
         ],
         "type": "object"
       },
@@ -1559,6 +1833,7 @@ expression: document
           "upload_direct_unavailable",
           "upload_abandoned",
           "resumable_unsupported",
+          "file_type_blocked",
           "anonymous_upload_disabled",
           "setting_unknown",
           "setting_secret",
@@ -3087,10 +3362,23 @@ expression: document
             "format": "int64",
             "minimum": 0,
             "type": "integer"
+          },
+          "remaining_bytes": {
+            "description": "How many more bytes this test may send.",
+            "example": 0,
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "run": {
+            "description": "Names this test, for the next part.",
+            "type": "string"
           }
         },
         "required": [
-          "received_bytes"
+          "received_bytes",
+          "run",
+          "remaining_bytes"
         ],
         "type": "object"
       },
@@ -3582,6 +3870,48 @@ expression: document
         },
         "required": [
           "token"
+        ],
+        "type": "object"
+      },
+      "WebhookResponse": {
+        "description": "A webhook, as a listing describes it. Never carries the secret.",
+        "properties": {
+          "created_at": {
+            "description": "When it was added, RFC 3339.",
+            "type": "string"
+          },
+          "events": {
+            "description": "What it is sent: `share.created`, `share.downloaded`, `share.expired`.",
+            "example": [
+              "share.downloaded"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "format": {
+            "description": "`json`, or `discord` for a Discord channel's webhook.",
+            "example": "json",
+            "type": "string"
+          },
+          "id": {
+            "description": "Stable identifier.",
+            "example": "01K1ZQK9V8QF5S3T4M2N6P7R8S",
+            "type": "string"
+          },
+          "url": {
+            "description": "Where events are sent.",
+            "example": "https://example.com/hooks/tessera",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "events",
+          "format",
+          "created_at"
         ],
         "type": "object"
       }
@@ -4613,6 +4943,291 @@ expression: document
         "summary": "Renames one of the caller's passkeys.",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/v1/admin/audit-events": {
+      "get": {
+        "description": "# Errors\n\n`400` for a filter that does not parse, `401` when nothing was signed in,\n`403` without `audit:read` or with an API token, `404` when this instance\nhas no administration.",
+        "operationId": "list_audit_events",
+        "parameters": [
+          {
+            "description": "Comma-separated actions. `auth.*` matches every action under `auth.`.",
+            "example": "share.create,auth.*",
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`success` or `failure`.",
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only what this account did, by id.",
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only what was done to this kind of thing: `share`, `user`, `role`,\n`invite`, `setting` or `api_token`.",
+            "in": "query",
+            "name": "target_type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only what was done to this one.",
+            "in": "query",
+            "name": "target_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nothing before this, RFC 3339.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nothing after this, RFC 3339.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`next_cursor` from the previous page.",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many, 50 when omitted, at most 200.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventPage"
+                }
+              }
+            },
+            "description": "A page of entries"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A filter does not parse"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "May not read the audit log, or authenticated with an API token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "This instance has no administration"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Reads the audit log, newest first, a page at a time.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/audit-events/export": {
+      "get": {
+        "description": "Streamed, so a year of entries is not held in memory. The export is itself\nrecorded, with the filters it was asked for.\n\n# Errors\n\nAs for [`list`].",
+        "operationId": "export_audit_events",
+        "parameters": [
+          {
+            "description": "Comma-separated actions. `auth.*` matches every action under `auth.`.",
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "`success` or `failure`.",
+            "in": "query",
+            "name": "outcome",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only what this account did, by id.",
+            "in": "query",
+            "name": "actor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only what was done to this kind of thing.",
+            "in": "query",
+            "name": "target_type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only what was done to this one.",
+            "in": "query",
+            "name": "target_id",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nothing before this, RFC 3339.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Nothing after this, RFC 3339.",
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Every matching entry, one per line"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A filter does not parse"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "May not read the audit log, or authenticated with an API token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "This instance has no administration"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Downloads every matching entry as CSV, newest first.",
+        "tags": [
+          "admin"
         ]
       }
     },
@@ -7252,6 +7867,253 @@ expression: document
           }
         ],
         "summary": "Ends every share one account uploaded.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/webhooks": {
+      "get": {
+        "description": "# Errors\n\n`403` when the caller cannot change settings, or used a bearer token.",
+        "operationId": "admin_list_webhooks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WebhookResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "The instance's webhooks"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not an administrator, or a bearer token"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Lists the instance's webhooks.",
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "description": "# Errors\n\n`400` when the URL or events are unusable, `403` when the caller cannot\nchange settings.",
+        "operationId": "admin_create_webhook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedWebhookResponse"
+                }
+              }
+            },
+            "description": "Added; the secret is shown only here"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The URL, events or format are unusable, or there are too many"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not an administrator, or a bearer token"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Adds a webhook told about every share, and returns its signing secret,\nonce.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/webhooks/{id}": {
+      "delete": {
+        "description": "# Errors\n\n`404` when the instance has no webhook with that id.",
+        "operationId": "admin_delete_webhook",
+        "parameters": [
+          {
+            "description": "The webhook's identifier",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not an administrator, or a bearer token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No webhook of the instance has that id"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Removes one of the instance's webhooks, and whatever was queued for it.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/v1/admin/webhooks/{id}/deliveries": {
+      "get": {
+        "description": "# Errors\n\n`404` when the instance has no webhook with that id.",
+        "operationId": "admin_list_webhook_deliveries",
+        "parameters": [
+          {
+            "description": "The webhook's identifier",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Its most recent events"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not an administrator, or a bearer token"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No webhook of the instance has that id"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "The most recent events sent to one of the instance's webhooks, newest\nfirst.",
         "tags": [
           "admin"
         ]
@@ -9957,6 +10819,16 @@ expression: document
             },
             "description": "Wrong password"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A file of a type this instance does not share"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -10077,8 +10949,19 @@ expression: document
     },
     "/api/v1/speed/upload": {
       "post": {
-        "description": "# Errors\n\nAs [`download`], and `413` when the body runs past `speed.max_bytes`.",
+        "description": "# Errors\n\nAs [`download`] (`400` for a malformed query), and `413` when the body runs\npast what is left of `speed.max_bytes` for this test.",
         "operationId": "speed_upload",
+        "parameters": [
+          {
+            "description": "The `run` from an earlier part of the same test. Omit to start a test,\nwhich spends one against `auth.throttle.speed`. One that has expired,\nor belongs to another source, starts a new test the same way.",
+            "in": "query",
+            "name": "run",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/octet-stream": {
@@ -10105,6 +10988,16 @@ expression: document
               }
             },
             "description": "How much arrived"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A query this endpoint does not take"
           },
           "404": {
             "content": {
@@ -10766,6 +11659,259 @@ expression: document
         ]
       }
     },
+    "/api/v1/webhooks": {
+      "get": {
+        "description": "# Errors\n\n`401` when nothing was signed in, `403` when the account cannot see its\nshares.",
+        "operationId": "list_webhooks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WebhookResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "The caller's webhooks"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not allowed"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Lists the caller's webhooks.",
+        "tags": [
+          "webhooks"
+        ]
+      },
+      "post": {
+        "description": "# Errors\n\n`400` when the URL or events are unusable, or the URL is not a public\naddress; `403` when authenticated with a token, or the account cannot see\nits shares.",
+        "operationId": "create_webhook",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedWebhookResponse"
+                }
+              }
+            },
+            "description": "Added; the secret is shown only here"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The URL, events or format are unusable, or there are too many"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authenticated with an API token, or not allowed"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Adds a webhook told about the caller's own shares, and returns its signing\nsecret, once.",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/api/v1/webhooks/{id}": {
+      "delete": {
+        "description": "# Errors\n\n`404` when the caller has no webhook with that id.",
+        "operationId": "delete_webhook",
+        "parameters": [
+          {
+            "description": "The webhook's identifier",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Authenticated with an API token, or not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No webhook of yours has that id"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "summary": "Removes one of the caller's webhooks, and whatever was queued for it.",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
+    "/api/v1/webhooks/{id}/deliveries": {
+      "get": {
+        "description": "# Errors\n\n`404` when the caller has no webhook with that id.",
+        "operationId": "list_webhook_deliveries",
+        "parameters": [
+          {
+            "description": "The webhook's identifier",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DeliveryResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Its most recent events"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not signed in"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Not allowed"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "No webhook of yours has that id"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The most recent events sent to one of the caller's webhooks, newest first.",
+        "tags": [
+          "webhooks"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "description": "Both a liveness and a readiness probe. The process only reaches\n[`ServiceStatus::Ready`] once migrations have run, and it flips to\n[`ServiceStatus::Draining`] the moment a shutdown signal arrives, so an\norchestrator can stop routing before the listener actually closes.\n\n# Errors\n\nReturns [`Error::Unavailable`] (503) while starting up or draining, and when\nthe database round-trip fails.",
@@ -10827,6 +11973,10 @@ expression: document
     {
       "description": "A person's own preferences",
       "name": "preferences"
+    },
+    {
+      "description": "Being told when your shares are created, downloaded or expire",
+      "name": "webhooks"
     }
   ]
 }
