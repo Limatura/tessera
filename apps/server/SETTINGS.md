@@ -177,6 +177,8 @@ The two have the same fields. They are separate from OIDC because neither publis
 - `ticket_idle_hours: u64`: how long a ticket can sit unused. Default `1`. Idleness rather than a fixed lifetime: a ticket is a string and can be passed on, and a fixed lifetime would have to cover the slowest line fetching the largest file, which makes a ticket worth passing on. Every use pushes it back
 - `default_expiry_hours: u64`: lifetime when none is given. Default `168` (7 days). `0` = use `max_expiry_hours`. **This decides disk usage more than any quota**: what sits on disk is roughly upload rate × retention
 - `max_expiry_hours: u64`: the longest lifetime that can be asked for. Default `720` (30 days). `0` = no limit
+- `strip_metadata: bool`: whether uploading starts out removing a photo's metadata (location, camera, time) from JPEG, PNG and WebP files. Default `true`. The client removes it before the upload, because the server never sees an encrypted file or one sent straight to a bucket, so the uploader can still choose to keep it
+- `blocked_extensions: string[]`: file types this instance will not share, by extension, such as `["exe", "apk", "scr"]`. Default empty. A file is also refused when its first bytes say it is a program of a listed kind (`exe` for Windows, `elf` for Linux, `macho` for macOS), whatever it is called. Checked on upload and on download, so a rule added later covers older shares. Files in an end-to-end encrypted share go through, since the server can read neither their names nor their bytes. A comma-separated string works in the environment
 - `retain_after_death_hours: u64`: how long an expired or used-up share is kept before it is really deleted. Default `168` (7 days). Keeping it lets the link say "this has expired" rather than "no such code"; only the first is worth asking the sender again about. `0` = delete at the next sweep
 - `upload_session_ttl_hours: u64`: how long an unfinished upload is kept. Default `24`. **Its bytes count against the quota the whole time.** Long enough for a laptop closed overnight to resume, short enough that dead sessions do not pile up
 
@@ -218,6 +220,23 @@ The endpoints are `GET /api/v1/speed/download?bytes=N` and `POST /api/v1/speed/u
 
 **This is a tap**, so all three limits are in place: off by default, signed-in only by default, a cap per test, plus the per-source count in `auth.throttle.speed`. `speed_test` in `/capabilities` tells the front end whether this caller can run one.
 
+## `bandwidth.*` (transfer speed limits, off by default)
+
+All four are **bytes per second**, like every other size here; `0` (the default) is unlimited. A non-zero value must be at least `1024`.
+
+- `upload: u64`: every upload together, server-wide
+- `download: u64`: every download together, server-wide
+- `upload_per_transfer: u64`: each upload on its own
+- `download_per_transfer: u64`: each download on its own
+
+The server-wide caps are shared by everything moving in that direction at once; the per-transfer caps keep one large file from taking all of it. "Transfer" means one **connection**, one HTTP request: a download manager that opens 16 connections to one file gets 16 times `download_per_transfer`, so set the server-wide cap too if that matters. When both are set, a transfer goes no faster than either. They cover share uploads (direct, `curl -T` and resumable), share downloads (single files, archives and text) and the speed test. Signed-in and anonymous callers get the same limits.
+
+**Downloads that never pass through the server are not limited.** On a store that can sign links (S3-style), a single-file share can send the browser to a presigned object-store URL and the bytes come straight from the store, so `bandwidth.download` and `download_per_transfer` do not apply to them. Archives, text, split files and anything served by this server are limited.
+
+Read per chunk, so a change from the panel slows down (or frees up) transfers already running. A transfer waiting its turn asks again within about a second, so a raised or cleared limit is felt by everyone queued behind it at that point. Time spent waiting for a turn does not count towards `server.upload_stall_secs`, and `PATCH /uploads/{id}` is not held to `server.request_timeout_secs` either: a chunk takes as long as the cap makes it.
+
+The panel enters these in Mbit/s and can suggest half of a speed test result as a starting value. Note that the speed test is limited too, so run it with the limits cleared to measure the line.
+
 ## `logs.*` (the copy of the log the panel reads)
 
 - `retention_days: u16`: how many days of files to keep, today's included. Default `3`, 1 to 90
@@ -226,6 +245,21 @@ The endpoints are `GET /api/v1/speed/download?bytes=N` and `POST /api/v1/speed/u
 Besides stdout, every line goes to `server.data_dir/logs/YYYY-MM-DD.jsonl` (UTC days, one JSON object per line, readable by the server's user only). Admins with `logs:read` read, stream and download them under `/api/v1/admin/logs`. `min_level` can only narrow `telemetry.filter`: a line that filter drops never reaches the file. The maintenance sweep deletes days past `retention_days`.
 
 **The file never holds up the server.** Lines wait in a bounded queue and are dropped when it is full; a write that fails is reported once on stdout. A field named like a credential (`password`, `token`, `cookie`, …) is written as `"[redacted]"`, and a request is recorded by the route it matched (`/s/{code}`), not the path it asked for, so retrieval codes stay out.
+
+## `audit.*` (who did what)
+
+- `retention_days: u16`: how many days an entry is kept. Default `180`, 1 to 3650
+- `record_share_events: bool`: record shares being created, retrieved (including a wrong code), downloaded and removed. Default `true`
+
+A table of events (`audit_events`), not the server's log: who changed a setting, who signed in or failed to, who removed a share. Admins with `audit:read` read it at `/admin/audit-log` and through `GET /api/v1/admin/audit-events` (filters: `action` with `auth.*` style namespaces, `outcome`, `actor`, `target_type` + `target_id`, `from`/`to`; cursor paging), or download it as CSV from `/export`. Reading the export is itself recorded.
+
+**Sign-ins and administrators' changes are always recorded**; only share activity can be switched off. An audit log the audited can turn off answers nothing.
+
+**What is never in it.** A sealed setting (`mail.password` and the like) is written as `"changed"`, a token by its id and never its value, an invite by its id and never its code, and a failed sign-in never carries what was typed: an unknown account has no target at all, so the log cannot be read to learn which addresses were tried. A wrong retrieval code is recorded as a failure with no target and without the code.
+
+**Addresses.** The address and User-Agent follow the same rule as `access_events` (no address when there is no honest one). They are kept for anything an account does and for every sign-in attempt; for an anonymous visitor fetching a share, only while `share.access_log.enabled` is on, so this cannot become a way round that switch.
+
+Retrievals and downloads are written in the background so a download never waits on them, and a failed write is a warning, never a failed request. The sweep deletes entries past `retention_days`; shortening it asks for confirmation with the number of entries it would remove. A share finished by expiry or by running out of retrievals is recorded once, as `share.delete` by the instance itself, when the sweep reclaims its content.
 
 ## `security.*`
 

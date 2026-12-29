@@ -14,6 +14,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a>
 </p>
 
+<p align="center">
+  <a href="https://railway.com/deploy/tessera"><img src="https://railway.com/button.svg" alt="Deploy on Railway" /></a>
+  <a href="https://weeny.cloud/deploy/tessera"><img src="https://weeny.cloud/deploy-on-weeny-cloud.svg" alt="Deploy on Weeny Cloud" /></a>
+</p>
+
 https://github.com/user-attachments/assets/f1c95b78-8561-4184-9616-c57e3fa3bc5a
 
 <p align="center">
@@ -72,17 +77,20 @@ https://github.com/user-attachments/assets/f1c95b78-8561-4184-9616-c57e3fa3bc5a
 
 ## 快速開始
 
-用 Docker，在這個 repo 的 clone 裡執行：
+用 Docker：
 
 ```bash
-docker compose up -d
+docker run -d --name tessera --restart unless-stopped \
+  -p 12923:12923 -v tessera-data:/data ghcr.io/limatura/tessera
 ```
 
 然後打開 <http://localhost:12923>。第一次啟動時，伺服器會建立一個管理員帳號，並把密碼印在 log 裡，只印一次：
 
 ```bash
-docker compose logs tessera | grep password
+docker logs tessera | grep password
 ```
+
+在這個 repo 的 clone 裡執行 `docker compose up -d` 也一樣，設定會寫在 `docker-compose.yml` 裡。
 
 要開放到網路上之前，請先讀[公開站的範例設定](tessera.public.env.example)。匿名上傳預設是開的，沒設容量上限的話，任何連得到這台伺服器的人都能把硬碟塞滿。
 
@@ -128,13 +136,19 @@ TESSERA_SERVER__DATA_DIR=/var/lib/tessera
 curl -fsSL https://raw.githubusercontent.com/Limatura/tessera/main/scripts/install.sh | sh
 ```
 
-Windows 請在 PowerShell 執行:
+Windows 可以用 winget 安裝：
+
+```powershell
+winget install Limatura.Tess
+```
+
+或在 PowerShell 執行安裝腳本：
 
 ```powershell
 irm https://raw.githubusercontent.com/Limatura/tessera/main/scripts/install.ps1 | iex
 ```
 
-正式版釋出前，請在後面加上 `-s -- --version <版本>`；PowerShell 則先執行 `$env:TESS_VERSION = '<版本>'`。
+兩個腳本都會安裝最新的正式版。要裝其他版本，請在後面加上 `-s -- --version <版本>`；PowerShell 則先執行 `$env:TESS_VERSION = '<版本>'`。
 
 ```bash
 tess login https://share.example.com
@@ -147,6 +161,10 @@ tess
 ```
 
 只打 `tess` 會開啟全螢幕畫面，不用打路徑就能找檔案、傳送，也能管理自己的分享。
+
+<p align="center">
+  <img src="docs/images/tess.gif" alt="在 tess 裡勾選資料夾和檔案、送出，拿到連結和 QR code" width="80%" />
+</p>
 
 加上 `--encrypt` 會在內容離開你的電腦前先加密，金鑰是連結 `#` 後面那段，伺服器永遠看不到。
 
@@ -164,6 +182,11 @@ echo "hello" | curl -T - https://share.example.com/
 - [使用與架設指南](https://github.com/Limatura/tessera-docs)
 - [伺服器內部說明](apps/server/README.md)，以及 [docs/](docs/README.md) 裡的設計筆記
 - [API 規格](openapi.json)，由伺服器程式碼產生
+
+## 隱私與內容規範
+
+- [隱私權政策](PRIVACY.md)
+- [內容規範與檢舉方式](CONTENT_POLICY.md)
 
 ## 參與貢獻
 

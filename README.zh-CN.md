@@ -14,6 +14,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a>
 </p>
 
+<p align="center">
+  <a href="https://railway.com/deploy/tessera"><img src="https://railway.com/button.svg" alt="Deploy on Railway" /></a>
+  <a href="https://weeny.cloud/deploy/tessera"><img src="https://weeny.cloud/deploy-on-weeny-cloud.svg" alt="Deploy on Weeny Cloud" /></a>
+</p>
+
 https://github.com/user-attachments/assets/f1c95b78-8561-4184-9616-c57e3fa3bc5a
 
 <p align="center">
@@ -72,17 +77,20 @@ https://github.com/user-attachments/assets/f1c95b78-8561-4184-9616-c57e3fa3bc5a
 
 ## 快速开始
 
-使用 Docker，在本仓库的克隆中执行：
+使用 Docker：
 
 ```bash
-docker compose up -d
+docker run -d --name tessera --restart unless-stopped \
+  -p 12923:12923 -v tessera-data:/data ghcr.io/limatura/tessera
 ```
 
 然后打开 <http://localhost:12923>。首次启动时，服务器会创建一个管理员账号，并把密码打印在日志里，只打印一次：
 
 ```bash
-docker compose logs tessera | grep password
+docker logs tessera | grep password
 ```
+
+在本仓库的克隆中执行 `docker compose up -d` 效果相同，配置保存在 `docker-compose.yml` 里。
 
 开放到公网之前，请先阅读[公共实例的示例配置](tessera.public.env.example)。匿名上传默认开启，没有设置容量上限的话，任何能访问这台服务器的人都能把磁盘写满。
 
@@ -128,13 +136,19 @@ TESSERA_SERVER__DATA_DIR=/var/lib/tessera
 curl -fsSL https://raw.githubusercontent.com/Limatura/tessera/main/scripts/install.sh | sh
 ```
 
-Windows 请在 PowerShell 中运行:
+Windows 可以用 winget 安装：
+
+```powershell
+winget install Limatura.Tess
+```
+
+或在 PowerShell 中运行安装脚本：
 
 ```powershell
 irm https://raw.githubusercontent.com/Limatura/tessera/main/scripts/install.ps1 | iex
 ```
 
-正式版发布之前，请在后面加上 `-s -- --version <版本>`；PowerShell 则先执行 `$env:TESS_VERSION = '<版本>'`。
+两个脚本都会安装最新的正式版。要安装其他版本，请在后面加上 `-s -- --version <版本>`；PowerShell 则先执行 `$env:TESS_VERSION = '<版本>'`。
 
 ```bash
 tess login https://share.example.com
@@ -147,6 +161,10 @@ tess
 ```
 
 只输入 `tess` 会打开全屏界面，不用输入路径就能找文件、发送，也能管理自己的分享。
+
+<p align="center">
+  <img src="docs/images/tess.gif" alt="在 tess 里勾选文件夹和文件、发送，拿到链接和二维码" width="80%" />
+</p>
 
 加上 `--encrypt` 会在内容离开你的电脑之前先加密，密钥是链接中 `#` 后面的部分，服务器永远看不到。
 
@@ -164,6 +182,11 @@ echo "hello" | curl -T - https://share.example.com/
 - [使用与部署指南](https://github.com/Limatura/tessera-docs)
 - [服务器内部说明](apps/server/README.md)，以及 [docs/](docs/README.md) 中的设计笔记
 - [API 规范](openapi.json)，由服务器代码生成
+
+## 隐私与内容规范
+
+- [隐私政策](PRIVACY.zh-CN.md)
+- [内容规范与举报方式](CONTENT_POLICY.zh-CN.md)
 
 ## 参与贡献
 

@@ -14,6 +14,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a>
 </p>
 
+<p align="center">
+  <a href="https://railway.com/deploy/tessera"><img src="https://railway.com/button.svg" alt="Deploy on Railway" /></a>
+  <a href="https://weeny.cloud/deploy/tessera"><img src="https://weeny.cloud/deploy-on-weeny-cloud.svg" alt="Deploy on Weeny Cloud" /></a>
+</p>
+
 https://github.com/user-attachments/assets/f1c95b78-8561-4184-9616-c57e3fa3bc5a
 
 <p align="center">
@@ -72,17 +77,20 @@ Without a browser, the same settings are available from the command line: `tesse
 
 ## Quick start
 
-With Docker, from a clone of this repository:
+With Docker:
 
 ```bash
-docker compose up -d
+docker run -d --name tessera --restart unless-stopped \
+  -p 12923:12923 -v tessera-data:/data ghcr.io/limatura/tessera
 ```
 
 Then open <http://localhost:12923>. On first start the server creates an administrator account and prints its password in the log, once:
 
 ```bash
-docker compose logs tessera | grep password
+docker logs tessera | grep password
 ```
+
+From a clone of this repository, `docker compose up -d` does the same, with the settings kept in `docker-compose.yml`.
 
 Before you put it on the internet, read the [public deployment example](tessera.public.env.example). Anonymous uploads are on by default, and without a storage limit anyone who can reach the server can fill its disk.
 
@@ -128,13 +136,19 @@ Install `tess` for Linux, macOS or Windows. Builds are also on the [releases pag
 curl -fsSL https://raw.githubusercontent.com/Limatura/tessera/main/scripts/install.sh | sh
 ```
 
-On Windows, in PowerShell:
+On Windows, with winget:
+
+```powershell
+winget install Limatura.Tess
+```
+
+Or with the install script, in PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/Limatura/tessera/main/scripts/install.ps1 | iex
 ```
 
-Until there is a stable release, add `-s -- --version <version>` with the release you want; in PowerShell, set `$env:TESS_VERSION = '<version>'` first.
+Both scripts install the latest stable release. For another one, add `-s -- --version <version>`; in PowerShell, set `$env:TESS_VERSION = '<version>'` first.
 
 ```bash
 tess login https://share.example.com
@@ -147,6 +161,10 @@ tess
 ```
 
 `tess` on its own opens a full-screen view to find files and send them without typing paths, and to manage your shares.
+
+<p align="center">
+  <img src="docs/images/tess.gif" alt="Marking a folder and a file in tess, sending them, and getting the link and a QR code" width="80%" />
+</p>
 
 `--encrypt` seals the content before it leaves your machine; the key is the part of the link after `#`, which the server never sees.
 
@@ -164,6 +182,11 @@ Options go in headers: `-H 'X-Share-Expires: 1d'`, `-H 'X-Share-Max-Downloads: 3
 - [User and operator guide](https://github.com/Limatura/tessera-docs)
 - [Server internals](apps/server/README.md), and the design notes in [docs/](docs/README.md)
 - [API contract](openapi.json), generated from the server code
+
+## Privacy and content guidelines
+
+- [Privacy policy](PRIVACY.md)
+- [Content guidelines and reporting](CONTENT_POLICY.md)
 
 ## Contributing
 

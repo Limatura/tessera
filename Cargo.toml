@@ -9,7 +9,7 @@ resolver = "3"
 members = ["apps/cli", "apps/dev", "apps/server", "crates/*"]
 
 [workspace.package]
-version = "0.2.0"
+version = "1.0.2"
 edition = "2024"
 rust-version = "1.97"
 publish = false
@@ -19,6 +19,7 @@ publish = false
 # dependency, the classic source of "works in core, breaks in server".
 tessera-core = { path = "crates/tessera-core" }
 tessera-crypto = { path = "crates/tessera-crypto" }
+tessera-metadata = { path = "crates/tessera-metadata" }
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -26,7 +27,7 @@ thiserror = "2"
 time = { version = "0.3", features = ["serde", "formatting", "parsing", "macros"] }
 ulid = { version = "3", features = ["serde"] }
 tracing = "0.1"
-utoipa = { version = "5.5", features = ["axum_extras", "time"] }
+utoipa = { version = "6", features = ["axum_extras", "time"] }
 
 # Lint policy is declared once for the workspace; each crate opts in with
 # `[lints] workspace = true`. Two tiers, by design:
@@ -134,6 +135,32 @@ empty_structs_with_brackets = "warn"
 rest_pat_in_fully_bound_structs = "warn"
 try_err = "warn"
 
+# Test builds still optimise the few crates the tests spend their time in.
+# nextest runs every test in its own process, and each server test builds the
+# app afresh, which decompresses the link-preview fonts (`wuff`,
+# `brotli-decompressor`): 0.6 s a test unoptimised. Signing in and sealing are
+# the rest: one Argon2 hash at the default cost takes a third of a second, and
+# sealing runs at 4 MB/s.
+#
+# On `test` and not `dev`, because `wasm` below inherits `dev`, and any
+# per-crate setting it inherits changes the module `wasm-bindgen` writes.
+[profile.test.package.argon2]
+opt-level = 3
+[profile.test.package.blake2]
+opt-level = 3
+[profile.test.package.chacha20]
+opt-level = 3
+[profile.test.package.poly1305]
+opt-level = 3
+[profile.test.package.sha2]
+opt-level = 3
+[profile.test.package.tessera-crypto]
+opt-level = 3
+[profile.test.package.wuff]
+opt-level = 3
+[profile.test.package.brotli-decompressor]
+opt-level = 3
+
 [profile.release]
 # Single-binary distribution: optimise for size and startup, not compile time.
 # `panic` stays at "unwind": tower-http's CatchPanicLayer can only turn a
@@ -143,14 +170,41 @@ lto = "fat"
 codegen-units = 1
 strip = "symbols"
 
+# Except the crates every byte of a file passes through: `tess` seals uploads
+# with ChaCha20-Poly1305, and the server hashes them with SHA-256. At "z" these
+# ran at about 100 MB/s and 1 GB/s, and at 3 they are ten and two times faster.
+# A whole build at 3 would grow both binaries by half; these four don't change
+# the size. argon2 is left out: with fat LTO its speed follows the binary's own
+# opt-level, not its crate's.
+[profile.release.package.tessera-crypto]
+opt-level = 3
+[profile.release.package.chacha20]
+opt-level = 3
+[profile.release.package.poly1305]
+opt-level = 3
+[profile.release.package.sha2]
+opt-level = 3
+
 # The browser's build of `tessera-crypto`, made by `scripts/crypto-wasm.sh`.
 #
 # Speed over size, unlike release: the module is tens of kilobytes either way,
 # and encryption sits between the file and the network. `panic` is abort
 # because nothing on `wasm32-unknown-unknown` can catch an unwind.
+#
+# It inherits `dev`, which has no per-crate settings, and spells out release's
+# instead of inheriting them: any per-crate setting it inherited would change
+# the module and the bindings `wasm-bindgen` writes for it, even one that only
+# repeats its own opt-level.
 [profile.wasm]
-inherits = "release"
+inherits = "dev"
 opt-level = 3
+debug = false
+debug-assertions = false
+overflow-checks = false
+incremental = false
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
 panic = "abort"
 
 [profile.bench]

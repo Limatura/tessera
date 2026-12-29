@@ -135,6 +135,22 @@ async fn capabilities_report_what_this_instance_exposes() {
         body["storage_remaining_bytes"].is_null(),
         "an anonymous caller must not learn how full the disk is"
     );
+
+    // Unset by default, so a client falls back to the address it is on.
+    assert!(body["public_url"].is_null());
+}
+
+/// An uploader config written in the browser carries the address the operator
+/// configured, not whatever host the browser reached the page through.
+#[tokio::test]
+async fn capabilities_report_the_configured_public_url() {
+    let app = TestApp::with_config(|config| {
+        "https://share.example.com/".clone_into(&mut config.server.public_url);
+    })
+    .await;
+    let body =
+        body_json(expect_status(app.get("/api/v1/capabilities").await, StatusCode::OK).await).await;
+    assert_eq!(body["public_url"], "https://share.example.com");
 }
 
 /// How much room is left is the operator's capacity planning, not the visitor's
@@ -514,8 +530,8 @@ fn the_compression_predicate_skips_opaque_media_types() {
         predicate.should_compress(&response)
     };
 
-    // The download route's type is fixed at `application/octet-stream` whatever
-    // was uploaded, so that one entry covers every download.
+    // The download route sends `application/octet-stream`, a `video/` type for
+    // one video, or an archive's type, so these cover every download.
     for opaque in [
         "application/octet-stream",
         "application/zip",

@@ -8,6 +8,7 @@
 
 pub mod access_event;
 pub mod api_token;
+pub mod audit_event;
 pub mod device_authorization;
 pub mod email_verification;
 pub mod invite;
@@ -28,3 +29,4 @@ pub mod storage_backend;
 pub(crate) mod total;
 pub mod upload;
 pub mod user;
+pub mod webhook;

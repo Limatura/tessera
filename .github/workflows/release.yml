@@ -1,7 +1,8 @@
 name: release
 
 # Builds and publishes one version: the image to GHCR, and a GitHub Release
-# carrying the binaries from `binaries.yml`.
+# carrying the binaries from `binaries.yml`. `winget.yml` then sends `tess` to
+# winget.
 # Called by `version.yml` after it tags `v<version>`; run it by hand only to
 # retry a release whose tag already exists.
 #
@@ -15,6 +16,9 @@ on:
         description: Version without the leading `v`
         required: true
         type: string
+    secrets:
+      WINGET_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       version:
@@ -61,7 +65,7 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         id: buildx
 
-      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -192,33 +196,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
 
-  # Opens a pull request on microsoft/winget-pkgs for this version. The package
-  # has to be in winget already: the first version goes in by hand from
-  # `contrib/winget` (see the README there), this only follows it. Needs a
-  # `WINGET_TOKEN` secret, a classic PAT (not fine-grained) with `public_repo`
-  # and `workflow` scopes, from the account that holds the winget-pkgs fork,
-  # named in `fork-user`. A release without the secret skips the job.
+  # Last, and nothing waits for it: a failure here leaves the release published.
+  # Not for a pre-release, which winget would offer to everyone as an upgrade.
   winget:
     name: winget
     needs: github-release
     if: ${{ !contains(inputs.version, '-') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions: {}
-    steps:
-      - name: Check the token is there
-        id: token
-        run: echo "present=${{ env.WINGET_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
-        env:
-          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
-
-      - name: Open the winget-pkgs pull request
-        if: steps.token.outputs.present == 'true'
-        uses: vedantmgoyal9/winget-releaser@b7370d4d152efdce803a26cc6ca9eee58cb2ad54 # v2
-        with:
-          identifier: Limatura.Tess
-          fork-user: sao-coding
-          version: ${{ inputs.version }}
-          release-tag: v${{ inputs.version }}
-          installers-regex: 'tess-windows-x86_64\.zip$'
-          token: ${{ secrets.WINGET_TOKEN }}
+    uses: ./.github/workflows/winget.yml
+    with:
+      version: ${{ inputs.version }}
+    secrets:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}

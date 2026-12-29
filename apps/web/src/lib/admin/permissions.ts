@@ -71,6 +71,8 @@ const LANDING_ORDER = [
   { permission: PERMISSIONS.rolesRead, to: "/admin/roles" },
   { permission: PERMISSIONS.sharesReadAny, to: "/admin/all-shares" },
   { permission: PERMISSIONS.settingsRead, to: "/admin/settings" },
+  { permission: PERMISSIONS.logsRead, to: "/admin/logs" },
+  { permission: PERMISSIONS.auditRead, to: "/admin/audit-log" },
 ] as const;
 
 /**
@@ -154,6 +156,10 @@ const PERMISSION_LABELS: Record<
   string,
   { label: () => string; hint: () => string }
 > = {
+  "audit:read": {
+    hint: m.permission_audit_read_hint,
+    label: m.permission_audit_read,
+  },
   "invites:create": {
     hint: m.permission_invites_create_hint,
     label: m.permission_invites_create,
@@ -165,6 +171,10 @@ const PERMISSION_LABELS: Record<
   "invites:read": {
     hint: m.permission_invites_read_hint,
     label: m.permission_invites_read,
+  },
+  "logs:read": {
+    hint: m.permission_logs_read_hint,
+    label: m.permission_logs_read,
   },
   "roles:read": {
     hint: m.permission_roles_read_hint,
@@ -239,6 +249,7 @@ export function permissionHint(permission: string): string | undefined {
 
 const PERMISSION_GROUP_LABELS: Record<string, () => string> = {
   invites: m.permission_group_invites,
+  logs: m.permission_group_logs,
   roles: m.permission_group_roles,
   settings: m.permission_group_settings,
   shares: m.permission_group_shares,

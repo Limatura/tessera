@@ -37,6 +37,7 @@ use tessera_core::{Password, PasswordPolicy, RetrievalCode};
 use time::OffsetDateTime;
 
 use crate::{
+    audit::{Actor, Event, Request, Target, action},
     auth::{password, secret::Secret, throttle::Decision},
     db::repository::share::{Availability, Share},
     error::{Error, ErrorCode, Result},
@@ -147,6 +148,11 @@ pub async fn find(state: &AppState, code: &str, source: &str) -> Result<Share> {
         // code they know is real could otherwise clear the counter between
         // batches. The window forgives it instead, which cannot be gamed.
         throttles.lookup.record_failure(source);
+        // No target, and not the code: a wrong guess names nothing, and the
+        // log is no place to collect what people guessed.
+        Event::failure(action::SHARE_RETRIEVE, Actor::anonymous())
+            .with(serde_json::json!({ "reason": "unknown_code" }))
+            .record_detached(state, &Request::new(source, &HeaderMap::new()));
         return Err(Error::NotFound);
     };
     Ok(share)
@@ -224,22 +230,59 @@ pub async fn unlock(
         Ok(())
     } else {
         throttles.record_failure(&throttles.share, &key, source);
+        Event::failure(action::SHARE_RETRIEVE, Actor::anonymous())
+            .on(Target::Share(share.id))
+            .with(serde_json::json!({ "reason": "wrong_password" }))
+            .record_detached(state, &Request::new(source, headers));
         Err(Error::new(ErrorCode::SharePasswordIncorrect))
     }
 }
 
 /// Spends one of the share's permitted retrievals and issues a ticket.
 ///
+/// This is where a download is counted, so it is where webhooks hear of one.
+/// `headers` and `source` say who it was, for the instance's webhooks.
+///
 /// # Errors
 ///
 /// `410` when the limit was reached between [`open`] and here. The count is
 /// decided by the database, so two callers racing for the last retrieval get
 /// one winner.
-pub async fn spend(state: &AppState, share: &Share) -> Result<Secret> {
+pub async fn spend(
+    state: &AppState,
+    share: &Share,
+    headers: &HeaderMap,
+    source: &str,
+) -> Result<Secret> {
     let now = OffsetDateTime::now_utc();
     if !state.shares.consume(share.id, now).await? {
         return Err(Error::new(ErrorCode::ShareExhausted));
     }
+    let counted = Share {
+        use_count: share.use_count.saturating_add(1),
+        ..share.clone()
+    };
+    Event::success(action::SHARE_RETRIEVE, Actor::anonymous())
+        .on(Target::Share(share.id))
+        .with(serde_json::json!({
+            "use_count": counted.use_count,
+            "use_limit": counted.use_limit,
+        }))
+        .record_detached(state, &Request::new(source, headers));
+    let retriever = crate::webhook::Retriever {
+        // The throttle's stand-in for "there was no address" is not one.
+        address: (source != crate::auth::proxy::UNPLACEABLE).then_some(source),
+        user_agent: headers
+            .get(axum::http::header::USER_AGENT)
+            .and_then(|value| value.to_str().ok()),
+    };
+    crate::webhook::announce(
+        state,
+        crate::db::repository::webhook::Event::Downloaded,
+        &counted,
+        Some(retriever),
+    )
+    .await;
 
     // Issued with the idle window, not the ceiling. The ticket is renewed by
     // being used, so starting it at its maximum leaves the renewal nothing to

@@ -118,12 +118,74 @@ pub struct Config {
     /// Measuring the line to this instance. See [`SpeedConfig`].
     #[serde(default)]
     pub speed: SpeedConfig,
+    /// How fast transfers may go. See [`BandwidthConfig`].
+    #[serde(default)]
+    pub bandwidth: BandwidthConfig,
     /// The copy of the log kept on disk for the panel. See [`LogsConfig`].
     #[serde(default)]
     pub logs: LogsConfig,
+    /// The record of who did what. See [`AuditConfig`].
+    #[serde(default)]
+    pub audit: AuditConfig,
     /// The key recoverable secrets are sealed under. See [`SecurityConfig`].
     #[serde(default)]
     pub security: SecurityConfig,
+}
+
+/// The audit log: who changed a setting, who signed in, who removed a share.
+///
+/// # What cannot be turned off
+///
+/// Sign-ins and administrators' changes are always recorded. An audit log that
+/// the person being audited can switch off answers nothing. What can be turned
+/// off is the record of shares being created and fetched, most of which is
+/// done by people with no account, see [`AuditConfig::record_share_events`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AuditConfig {
+    /// How many days an entry is kept before the sweep removes it.
+    pub retention_days: u16,
+    /// Whether creating, fetching, downloading and removing shares is recorded.
+    ///
+    /// On by default. Even when on, the address and browser of someone with no
+    /// account are only kept while `share.access_log.enabled` is, the switch
+    /// that already decides whether visitors are recorded at all.
+    pub record_share_events: bool,
+}
+
+impl Default for AuditConfig {
+    fn default() -> Self {
+        Self {
+            // Half a year: long enough to answer "who changed this last
+            // quarter", short enough that a busy instance's table stays small.
+            retention_days: 180,
+            record_share_events: true,
+        }
+    }
+}
+
+impl AuditConfig {
+    /// The most days an entry is kept.
+    pub const MAX_RETENTION_DAYS: u16 = 3650;
+
+    /// How long an entry is kept.
+    #[must_use]
+    pub fn retention(&self) -> Duration {
+        Duration::from_secs(u64::from(self.retention_days).saturating_mul(24 * 3600))
+    }
+
+    fn validate(self) -> Result<(), ConfigError> {
+        if !(1..=Self::MAX_RETENTION_DAYS).contains(&self.retention_days) {
+            return Err(ConfigError::Invalid {
+                field: "audit.retention_days",
+                reason: format!(
+                    "must be between 1 and {}; there is no value that means \"keep for ever\"",
+                    Self::MAX_RETENTION_DAYS
+                ),
+            });
+        }
+        Ok(())
+    }
 }
 
 /// The copy of the log written under `server.data_dir`, for the panel to read.
@@ -270,6 +332,63 @@ impl SpeedConfig {
                 field: "speed.max_bytes",
                 reason: "must be at least one byte".to_owned(),
             });
+        }
+        Ok(())
+    }
+}
+
+/// How fast files may move through this instance, in bytes per second.
+///
+/// Zero, the default, is unlimited. The server-wide caps are shared by every
+/// transfer in that direction at once; the per-transfer caps apply to each one
+/// on its own, so one large file cannot take the whole server-wide budget. Both
+/// apply when both are set.
+///
+/// Bytes and not bits, like every other size in this file. The panel converts
+/// for an operator who thinks in the megabits a speed test reports.
+///
+/// Covers share uploads (resumable ones included), share downloads and the
+/// speed test. Read per chunk, so a change applies to transfers already under
+/// way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BandwidthConfig {
+    /// Every upload together. `0` is unlimited.
+    pub upload: u64,
+    /// Every download together. `0` is unlimited.
+    pub download: u64,
+    /// Each upload on its own. `0` is unlimited.
+    pub upload_per_transfer: u64,
+    /// Each download on its own. `0` is unlimited.
+    pub download_per_transfer: u64,
+}
+
+impl BandwidthConfig {
+    /// The slowest limit accepted, 1 KiB/s.
+    ///
+    /// Below it, a single chunk takes long enough to look like a stalled upload
+    /// and be cut off by `server.upload_stall_secs`.
+    pub const MIN_BYTES_PER_SEC: u64 = 1024;
+
+    fn validate(self) -> Result<(), ConfigError> {
+        for (field, value) in [
+            ("bandwidth.upload", self.upload),
+            ("bandwidth.download", self.download),
+            ("bandwidth.upload_per_transfer", self.upload_per_transfer),
+            (
+                "bandwidth.download_per_transfer",
+                self.download_per_transfer,
+            ),
+        ] {
+            if value != 0 && value < Self::MIN_BYTES_PER_SEC {
+                return Err(ConfigError::Invalid {
+                    field,
+                    reason: format!(
+                        "must be 0 (unlimited) or at least {} bytes per second",
+                        Self::MIN_BYTES_PER_SEC
+                    ),
+                });
+            }
         }
         Ok(())
     }
@@ -1194,6 +1313,39 @@ pub struct ShareConfig {
     /// Longest lifetime a share may be given, in hours. `0` means no ceiling.
     pub max_expiry_hours: u64,
 
+    /// Whether uploading starts out removing a photo's metadata, its location
+    /// above all.
+    ///
+    /// The client removes it before the upload, the web app and `tess` alike:
+    /// the server never sees an end-to-end encrypted file, nor one sent
+    /// straight to a bucket. So this is where the uploader starts, not a rule.
+    /// Someone sharing where a photo was taken on purpose can keep it.
+    pub strip_metadata: bool,
+
+    /// File types this instance will not share, by extension: `["exe", "apk",
+    /// "scr"]`.
+    ///
+    /// A public instance that serves programs gets flagged by Safe Browsing,
+    /// and then every link on its domain opens behind a warning.
+    ///
+    /// A file is refused when its name ends in one of these, or when its first
+    /// bytes say it is a program of a kind listed: a Windows program is `exe`,
+    /// a Linux one `elf` and a macOS one `macho`, whatever the file is called.
+    /// So `setup.exe` renamed to `setup.jpg` is still refused, as long as `exe`
+    /// is listed. Other types, `apk` among them, cannot be told from their first
+    /// bytes and go by their name alone.
+    ///
+    /// Checked on upload, and again on download, so a rule added later covers
+    /// what was shared before it.
+    ///
+    /// Files in an end-to-end encrypted share go through: the server can read
+    /// neither their names nor their bytes, and what it serves is ciphertext,
+    /// which nothing takes for a program.
+    ///
+    /// Empty by default.
+    #[serde(default, deserialize_with = "list_or_commas")]
+    pub blocked_extensions: Vec<String>,
+
     /// How long a finished share is kept before it is removed, in hours.
     ///
     /// A share that expired or was used up is kept a while, so following its
@@ -1870,6 +2022,8 @@ impl Default for ShareConfig {
             // 30 days, far above the default. This is the longest anyone may
             // *ask* for, not what they get by default.
             max_expiry_hours: 24 * 30,
+            strip_metadata: true,
+            blocked_extensions: Vec::new(),
             upload_session_ttl_hours: 24,
             retain_after_death_hours: 24 * 7,
         }
@@ -2195,7 +2349,9 @@ impl Config {
         self.scan.validate()?;
         self.site.validate()?;
         self.speed.validate()?;
+        self.bandwidth.validate()?;
         self.logs.validate()?;
+        self.audit.validate()?;
         self.mail.validate()
     }
 }
@@ -2571,6 +2727,16 @@ mod tests {
     use rstest::rstest;
 
     use super::*;
+
+    #[test]
+    fn a_bandwidth_limit_is_unlimited_or_at_least_a_kib_per_second() {
+        let mut config = Config::default();
+        assert!(config.validate().is_ok());
+        config.bandwidth.download_per_transfer = 1023;
+        assert!(config.validate().is_err());
+        config.bandwidth.download_per_transfer = 1024;
+        assert!(config.validate().is_ok());
+    }
 
     /// Almost no caller asks for a lifetime, so the default is what almost
     /// every share gets. It must not be the ceiling.

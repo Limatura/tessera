@@ -306,6 +306,55 @@ export interface paths {
         patch: operations["rename_passkey"];
         trace?: never;
     };
+    "/api/v1/admin/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reads the audit log, newest first, a page at a time.
+         * @description # Errors
+         *
+         *     `400` for a filter that does not parse, `401` when nothing was signed in,
+         *     `403` without `audit:read` or with an API token, `404` when this instance
+         *     has no administration.
+         */
+        get: operations["list_audit_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/audit-events/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Downloads every matching entry as CSV, newest first.
+         * @description Streamed, so a year of entries is not held in memory. The export is itself
+         *     recorded, with the filters it was asked for.
+         *
+         *     # Errors
+         *
+         *     As for [`list`].
+         */
+        get: operations["export_audit_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/invites": {
         parameters: {
             query?: never;
@@ -1138,6 +1187,81 @@ export interface paths {
          *     share or used a bearer token, `404` when no account has that identifier.
          */
         delete: operations["remove_user_shares"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists the instance's webhooks.
+         * @description # Errors
+         *
+         *     `403` when the caller cannot change settings, or used a bearer token.
+         */
+        get: operations["admin_list_webhooks"];
+        put?: never;
+        /**
+         * Adds a webhook told about every share, and returns its signing secret,
+         *     once.
+         * @description # Errors
+         *
+         *     `400` when the URL or events are unusable, `403` when the caller cannot
+         *     change settings.
+         */
+        post: operations["admin_create_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Removes one of the instance's webhooks, and whatever was queued for it.
+         * @description # Errors
+         *
+         *     `404` when the instance has no webhook with that id.
+         */
+        delete: operations["admin_delete_webhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/webhooks/{id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The most recent events sent to one of the instance's webhooks, newest
+         *     first.
+         * @description # Errors
+         *
+         *     `404` when the instance has no webhook with that id.
+         */
+        get: operations["admin_list_webhook_deliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2212,7 +2336,8 @@ export interface paths {
          * Reads a body and discards it.
          * @description # Errors
          *
-         *     As [`download`], and `413` when the body runs past `speed.max_bytes`.
+         *     As [`download`] (`400` for a malformed query), and `413` when the body runs
+         *     past what is left of `speed.max_bytes` for this test.
          */
         post: operations["speed_upload"];
         delete?: never;
@@ -2412,6 +2537,82 @@ export interface paths {
          *     cannot take parts directly, `410` when the session was abandoned.
          */
         get: operations["upload_part_url"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lists the caller's webhooks.
+         * @description # Errors
+         *
+         *     `401` when nothing was signed in, `403` when the account cannot see its
+         *     shares.
+         */
+        get: operations["list_webhooks"];
+        put?: never;
+        /**
+         * Adds a webhook told about the caller's own shares, and returns its signing
+         *     secret, once.
+         * @description # Errors
+         *
+         *     `400` when the URL or events are unusable, or the URL is not a public
+         *     address; `403` when authenticated with a token, or the account cannot see
+         *     its shares.
+         */
+        post: operations["create_webhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Removes one of the caller's webhooks, and whatever was queued for it.
+         * @description # Errors
+         *
+         *     `404` when the caller has no webhook with that id.
+         */
+        delete: operations["delete_webhook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/{id}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The most recent events sent to one of the caller's webhooks, newest first.
+         * @description # Errors
+         *
+         *     `404` when the caller has no webhook with that id.
+         */
+        get: operations["list_webhook_deliveries"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2774,6 +2975,59 @@ export interface components {
             /** @description Base64url. */
             clientDataJSON: string;
         };
+        /** @description Who did it, with enough to show without another request. */
+        AuditActor: {
+            /** @description What to call them: the username. */
+            display_name: string;
+            /** @description Their address. Empty once the account has been removed and scrubbed. */
+            email: string;
+            /** @description The account's id. */
+            id: string;
+        };
+        /** @description A page of `GET /admin/audit-events`, newest first. */
+        AuditEventPage: {
+            /** @description The entries. */
+            items: components["schemas"]["AuditEventResponse"][];
+            /** @description Pass back as `cursor` for older entries. `null` when there are none. */
+            next_cursor?: string | null;
+        };
+        /** @description One entry. */
+        AuditEventResponse: {
+            /**
+             * @description What was done, such as `share.create`.
+             * @example share.create
+             */
+            action: string;
+            actor?: components["schemas"]["AuditActor"] | null;
+            /**
+             * @description `anonymous`, `user`, `api_token` or `system`.
+             * @example user
+             */
+            actor_kind: string;
+            /** @description The account's id, kept even when the account can no longer be read. */
+            actor_user_id?: string | null;
+            /** @description The token it was done with. */
+            api_token_id?: string | null;
+            /** @description Identifier, sortable by when it was written. */
+            id: string;
+            /** @description Where it came from, when there is an honest answer and it was kept. */
+            ip_address?: string | null;
+            /** @description Whatever this action recorded. */
+            metadata?: Record<string, never> | null;
+            /** @description When it happened, RFC 3339. */
+            occurred_at: string;
+            /**
+             * @description `success` or `failure`.
+             * @example success
+             */
+            outcome: string;
+            /** @description Which one. */
+            target_id?: string | null;
+            /** @description What kind of thing it was done to. */
+            target_type?: string | null;
+            /** @description What the client called itself. */
+            user_agent?: string | null;
+        };
         /** @description A sign-in answer, as `PublicKeyCredential.toJSON()` writes it. */
         AuthenticationCredential: {
             /** @description The credential id, base64url. */
@@ -3073,6 +3327,16 @@ export interface components {
              */
             password_reset: boolean;
             /**
+             * @description `server.public_url` without a trailing slash, or `null` when the
+             *     operator left it empty and links are built from each request's `Host`.
+             *
+             *     For a client that writes this instance's address into something that
+             *     outlives the page, such as a ShareX config: the address the browser
+             *     happens to be on can be a proxy's internal name.
+             * @example https://share.example.com
+             */
+            public_url?: string | null;
+            /**
              * @description Who may create an account. Meaningless when
              *     [`accounts`](Self::accounts) is `false`.
              */
@@ -3121,6 +3385,11 @@ export interface components {
              * @example 53687091200
              */
             storage_remaining_bytes?: number | null;
+            /**
+             * @description Whether an upload removes a photo's metadata unless the uploader says
+             *     otherwise. The client does the removing; see `share.strip_metadata`.
+             */
+            strip_metadata: boolean;
             /**
              * @description Version of the running server, for a client that wants to warn about a
              *     mismatch with the contract it was generated from.
@@ -3221,7 +3490,7 @@ export interface components {
          * @description What a [`Consequence`] removes.
          * @enum {string}
          */
-        ConsequenceKind: "shares" | "access_log_entries" | "login_history";
+        ConsequenceKind: "shares" | "access_log_entries" | "login_history" | "audit_entries";
         /** @description Body of `POST /admin/invites`. */
         CreateInviteRequest: {
             /**
@@ -3272,6 +3541,28 @@ export interface components {
              */
             permissions?: string[] | null;
         };
+        /** @description Body of `POST /webhooks` and `POST /admin/webhooks`. */
+        CreateWebhookRequest: {
+            /**
+             * @description What to send: any of `share.created`, `share.downloaded`,
+             *     `share.expired`.
+             * @example [
+             *       "share.downloaded"
+             *     ]
+             */
+            events: string[];
+            /**
+             * @description `json`, the default, or `discord` for a Discord channel's webhook URL.
+             * @example json
+             */
+            format?: string | null;
+            /**
+             * @description Where to send events. `http` or `https`; an account's must be a public
+             *     address.
+             * @example https://example.com/hooks/tessera
+             */
+            url: string;
+        };
         /** @description A freshly minted invite, with its code. */
         CreatedInviteResponse: components["schemas"]["InviteResponse"] & {
             /**
@@ -3289,6 +3580,19 @@ export interface components {
              *     **Shown once.** Only its SHA-256 digest is stored, so this value cannot be
              *     recovered, so a client that does not keep it must issue another token.
              * @example tsk_a1b2c3d4e5f6...
+             */
+            secret: string;
+        };
+        /** @description A newly added webhook. The only response that carries the secret. */
+        CreatedWebhookResponse: components["schemas"]["WebhookResponse"] & {
+            /**
+             * @description What each body is signed with, as Standard Webhooks describes: the
+             *     `webhook-signature` header is an HMAC-SHA256 of
+             *     `{webhook-id}.{webhook-timestamp}.{body}`, keyed with the base64 after
+             *     `whsec_`.
+             *
+             *     **Shown once.**
+             * @example whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw
              */
             secret: string;
         };
@@ -3415,6 +3719,39 @@ export interface components {
             /** @description The codes that were not, and why. */
             failed: components["schemas"]["DeleteShareFailure"][];
         };
+        /** @description One event sent, or being sent, to a webhook. */
+        DeliveryResponse: {
+            /**
+             * Format: int32
+             * @description How many times it has been sent.
+             */
+            attempts: number;
+            /** @description When the event happened. */
+            created_at: string;
+            /** @description When the receiver accepted it. */
+            delivered_at?: string | null;
+            /**
+             * @description Which event.
+             * @example share.downloaded
+             */
+            event: string;
+            /** @description Stable identifier, sent as the `webhook-id` header. */
+            id: string;
+            /** @description Why the last attempt failed. */
+            last_error?: string | null;
+            /**
+             * Format: int32
+             * @description The status the receiver last answered with.
+             */
+            last_status?: number | null;
+            /** @description When it is tried next, while it is pending. */
+            next_attempt_at?: string | null;
+            /**
+             * @description `pending` while it is still being tried, then `delivered` or `failed`.
+             * @example delivered
+             */
+            state: string;
+        };
         /** @description Body of `POST /auth/device`. */
         DeviceAuthorizationRequest: {
             /**
@@ -3540,7 +3877,7 @@ export interface components {
          *     change, and `details` carries what a translation needs.
          * @enum {string}
          */
-        ErrorCode: "not_found" | "not_signed_in" | "permission_denied" | "session_required" | "password_change_required" | "payload_too_large" | "insufficient_storage" | "range_not_satisfiable" | "too_many_requests" | "scanning" | "unsupported_media_type" | "timeout" | "unavailable" | "internal" | "invalid_body" | "invalid_query" | "invalid_path" | "body_empty" | "body_incomplete" | "body_length_mismatch" | "value_empty" | "value_length" | "value_invalid" | "value_reserved" | "value_out_of_range" | "conflicting_fields" | "invalid_credentials" | "current_password_incorrect" | "reauthentication_required" | "mfa_code_incorrect" | "mfa_challenge_unusable" | "mfa_already_enabled" | "passkey_rejected" | "passkey_invalid" | "passkey_already_registered" | "password_breached" | "registration_closed" | "invite_required" | "invite_unusable" | "registration_link_unusable" | "reset_link_unusable" | "verification_link_unusable" | "device_authorization_pending" | "device_authorization_denied" | "device_code_unusable" | "username_taken" | "email_taken" | "account_exists" | "email_already_verified" | "last_administrator" | "last_sign_in_method" | "unknown_permission" | "role_name_taken" | "builtin_role_immutable" | "share_password_required" | "share_password_incorrect" | "share_expired" | "share_exhausted" | "share_content_removed" | "share_is_file" | "share_encrypted" | "share_password_is_key" | "share_is_text" | "text_too_large" | "code_space_exhausted" | "archive_too_large_for_zip" | "encryption_disabled" | "encryption_invalid" | "upload_offset_mismatch" | "upload_exceeds_length" | "upload_conflict" | "upload_chunk_too_small" | "upload_parts_mismatch" | "upload_not_direct" | "upload_direct_unavailable" | "upload_abandoned" | "resumable_unsupported" | "anonymous_upload_disabled" | "setting_unknown" | "setting_secret" | "setting_fixed_at_boot" | "setting_invalid" | "confirmation_required" | "provider_insecure" | "provider_unreachable" | "backend_unreachable" | "backend_credential_unreadable" | "backend_credentials_required" | "backend_name_taken" | "backend_in_use" | "invalid_hash_prefix" | "invalid_configuration";
+        ErrorCode: "not_found" | "not_signed_in" | "permission_denied" | "session_required" | "password_change_required" | "payload_too_large" | "insufficient_storage" | "range_not_satisfiable" | "too_many_requests" | "scanning" | "unsupported_media_type" | "timeout" | "unavailable" | "internal" | "invalid_body" | "invalid_query" | "invalid_path" | "body_empty" | "body_incomplete" | "body_length_mismatch" | "value_empty" | "value_length" | "value_invalid" | "value_reserved" | "value_out_of_range" | "conflicting_fields" | "invalid_credentials" | "current_password_incorrect" | "reauthentication_required" | "mfa_code_incorrect" | "mfa_challenge_unusable" | "mfa_already_enabled" | "passkey_rejected" | "passkey_invalid" | "passkey_already_registered" | "password_breached" | "registration_closed" | "invite_required" | "invite_unusable" | "registration_link_unusable" | "reset_link_unusable" | "verification_link_unusable" | "device_authorization_pending" | "device_authorization_denied" | "device_code_unusable" | "username_taken" | "email_taken" | "account_exists" | "email_already_verified" | "last_administrator" | "last_sign_in_method" | "unknown_permission" | "role_name_taken" | "builtin_role_immutable" | "share_password_required" | "share_password_incorrect" | "share_expired" | "share_exhausted" | "share_content_removed" | "share_is_file" | "share_encrypted" | "share_password_is_key" | "share_is_text" | "text_too_large" | "code_space_exhausted" | "archive_too_large_for_zip" | "encryption_disabled" | "encryption_invalid" | "upload_offset_mismatch" | "upload_exceeds_length" | "upload_conflict" | "upload_chunk_too_small" | "upload_parts_mismatch" | "upload_not_direct" | "upload_direct_unavailable" | "upload_abandoned" | "resumable_unsupported" | "file_type_blocked" | "anonymous_upload_disabled" | "setting_unknown" | "setting_secret" | "setting_fixed_at_boot" | "setting_invalid" | "confirmation_required" | "provider_insecure" | "provider_unreachable" | "backend_unreachable" | "backend_credential_unreadable" | "backend_credentials_required" | "backend_name_taken" | "backend_in_use" | "invalid_hash_prefix" | "invalid_configuration";
         /** @description Body of a successful `GET /health`. */
         HealthResponse: {
             /**
@@ -4551,6 +4888,14 @@ export interface components {
              * @example 26214400
              */
             received_bytes: number;
+            /**
+             * Format: int64
+             * @description How many more bytes this test may send.
+             * @example 0
+             */
+            remaining_bytes: number;
+            /** @description Names this test, for the next part. */
+            run: string;
         };
         /** @description One day of what the instance held. */
         StatsDay: {
@@ -4930,6 +5275,33 @@ export interface components {
         VerificationConfirmRequest: {
             /** @description The token from the link. */
             token: string;
+        };
+        /** @description A webhook, as a listing describes it. Never carries the secret. */
+        WebhookResponse: {
+            /** @description When it was added, RFC 3339. */
+            created_at: string;
+            /**
+             * @description What it is sent: `share.created`, `share.downloaded`, `share.expired`.
+             * @example [
+             *       "share.downloaded"
+             *     ]
+             */
+            events: string[];
+            /**
+             * @description `json`, or `discord` for a Discord channel's webhook.
+             * @example json
+             */
+            format: string;
+            /**
+             * @description Stable identifier.
+             * @example 01K1ZQK9V8QF5S3T4M2N6P7R8S
+             */
+            id: string;
+            /**
+             * @description Where events are sent.
+             * @example https://example.com/hooks/tessera
+             */
+            url: string;
         };
     };
     responses: never;
@@ -5748,6 +6120,158 @@ export interface operations {
                 };
             };
             /** @description No passkey of yours has that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_audit_events: {
+        parameters: {
+            query?: {
+                /**
+                 * @description Comma-separated actions. `auth.*` matches every action under `auth.`.
+                 * @example share.create,auth.*
+                 */
+                action?: string;
+                /** @description `success` or `failure`. */
+                outcome?: string;
+                /** @description Only what this account did, by id. */
+                actor?: string;
+                /**
+                 * @description Only what was done to this kind of thing: `share`, `user`, `role`,
+                 *     `invite`, `setting` or `api_token`.
+                 */
+                target_type?: string;
+                /** @description Only what was done to this one. */
+                target_id?: string;
+                /** @description Nothing before this, RFC 3339. */
+                from?: string;
+                /** @description Nothing after this, RFC 3339. */
+                to?: string;
+                /** @description `next_cursor` from the previous page. */
+                cursor?: string;
+                /** @description How many, 50 when omitted, at most 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditEventPage"];
+                };
+            };
+            /** @description A filter does not parse */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description May not read the audit log, or authenticated with an API token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description This instance has no administration */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    export_audit_events: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated actions. `auth.*` matches every action under `auth.`. */
+                action?: string;
+                /** @description `success` or `failure`. */
+                outcome?: string;
+                /** @description Only what this account did, by id. */
+                actor?: string;
+                /** @description Only what was done to this kind of thing. */
+                target_type?: string;
+                /** @description Only what was done to this one. */
+                target_id?: string;
+                /** @description Nothing before this, RFC 3339. */
+                from?: string;
+                /** @description Nothing after this, RFC 3339. */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every matching entry, one per line */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description A filter does not parse */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description May not read the audit log, or authenticated with an API token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description This instance has no administration */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7721,6 +8245,193 @@ export interface operations {
                 };
             };
             /** @description No account has that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_list_webhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The instance's webhooks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookResponse"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not an administrator, or a bearer token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_create_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWebhookRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; the secret is shown only here */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedWebhookResponse"];
+                };
+            };
+            /** @description The URL, events or format are unusable, or there are too many */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not an administrator, or a bearer token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_delete_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The webhook's identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not an administrator, or a bearer token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No webhook of the instance has that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    admin_list_webhook_deliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The webhook's identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its most recent events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryResponse"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not an administrator, or a bearer token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No webhook of the instance has that id */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9729,6 +10440,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorBody"];
                 };
             };
+            /** @description A file of a type this instance does not share */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
             /** @description No such code */
             404: {
                 headers: {
@@ -9824,7 +10544,14 @@ export interface operations {
     };
     speed_upload: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description The `run` from an earlier part of the same test. Omit to start a test,
+                 *     which spends one against `auth.throttle.speed`. One that has expired,
+                 *     or belongs to another source, starts a new test the same way.
+                 */
+                run?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9843,6 +10570,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpeedUploadResponse"];
+                };
+            };
+            /** @description A query this endpoint does not take */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
                 };
             };
             /** @description Not offered here */
@@ -10305,6 +11041,193 @@ export interface operations {
             };
             /** @description That session was abandoned */
             410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_webhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's webhooks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookResponse"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    create_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWebhookRequest"];
+            };
+        };
+        responses: {
+            /** @description Added; the secret is shown only here */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedWebhookResponse"];
+                };
+            };
+            /** @description The URL, events or format are unusable, or there are too many */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Authenticated with an API token, or not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    delete_webhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The webhook's identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Authenticated with an API token, or not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No webhook of yours has that id */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+        };
+    };
+    list_webhook_deliveries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The webhook's identifier */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Its most recent events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliveryResponse"][];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description Not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorBody"];
+                };
+            };
+            /** @description No webhook of yours has that id */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

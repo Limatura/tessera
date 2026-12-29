@@ -14,6 +14,11 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="License: AGPL-3.0" /></a>
 </p>
 
+<p align="center">
+  <a href="https://railway.com/deploy/tessera"><img src="https://railway.com/button.svg" alt="Deploy on Railway" /></a>
+  <a href="https://weeny.cloud/deploy/tessera"><img src="https://weeny.cloud/deploy-on-weeny-cloud.svg" alt="Deploy on Weeny Cloud" /></a>
+</p>
+
 https://github.com/user-attachments/assets/f1c95b78-8561-4184-9616-c57e3fa3bc5a
 
 <p align="center">
@@ -72,17 +77,20 @@ https://github.com/user-attachments/assets/f1c95b78-8561-4184-9616-c57e3fa3bc5a
 
 ## クイックスタート
 
-Docker を使い、このリポジトリをクローンした場所で実行します。
+Docker で起動します。
 
 ```bash
-docker compose up -d
+docker run -d --name tessera --restart unless-stopped \
+  -p 12923:12923 -v tessera-data:/data ghcr.io/limatura/tessera
 ```
 
 <http://localhost:12923> を開いてください。初回起動時にサーバーが管理者アカウントを作成し、そのパスワードをログに一度だけ出力します。
 
 ```bash
-docker compose logs tessera | grep password
+docker logs tessera | grep password
 ```
+
+このリポジトリをクローンした場所で `docker compose up -d` を実行しても同じで、設定は `docker-compose.yml` に残ります。
 
 インターネットに公開する前に、[公開インスタンス向けの設定例](tessera.public.env.example)を読んでください。匿名アップロードは初期状態で有効なので、容量の上限がないと、サーバーに届く人なら誰でもディスクを埋められます。
 
@@ -128,13 +136,19 @@ Linux、macOS、Windows に `tess` をインストールします。各プラッ
 curl -fsSL https://raw.githubusercontent.com/Limatura/tessera/main/scripts/install.sh | sh
 ```
 
-Windows では PowerShell で:
+Windows では winget でインストールできます。
+
+```powershell
+winget install Limatura.Tess
+```
+
+または、PowerShell でインストールスクリプトを実行します。
 
 ```powershell
 irm https://raw.githubusercontent.com/Limatura/tessera/main/scripts/install.ps1 | iex
 ```
 
-安定版のリリースまでは、`-s -- --version <バージョン>`を付けてください。PowerShell では先に `$env:TESS_VERSION = '<バージョン>'` を実行します。
+どちらのスクリプトも最新の安定版をインストールします。別のバージョンを入れるには `-s -- --version <バージョン>` を付けてください。PowerShell では先に `$env:TESS_VERSION = '<バージョン>'` を実行します。
 
 ```bash
 tess login https://share.example.com
@@ -147,6 +161,10 @@ tess
 ```
 
 `tess` だけを実行するとフルスクリーン画面が開き、パスを入力せずにファイルを探して送信したり、自分の共有を管理したりできます。
+
+<p align="center">
+  <img src="docs/images/tess.gif" alt="tess でフォルダとファイルを選んで送信し、リンクと QR コードを受け取るところ" width="80%" />
+</p>
 
 `--encrypt` を付けると、内容はマシンを離れる前に暗号化されます。鍵はリンクの `#` 以降の部分で、サーバーが目にすることはありません。
 
