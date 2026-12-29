@@ -140,3 +140,5 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       version: ${{ needs.version.outputs.version }}
+    secrets:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
