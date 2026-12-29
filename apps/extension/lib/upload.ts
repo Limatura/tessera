@@ -278,10 +278,9 @@ async function announceDone(job: Job, link: string): Promise<void> {
   const defaults = await defaultsItem.getValue();
   let copied = false;
   if (defaults.copyLink) {
-    copied = await copyText(link).then(
-      () => true,
-      () => false
-    );
+    copied = await copyText(link)
+      .then(() => true)
+      .catch(() => false);
   }
   if (defaults.notify) {
     await notify(

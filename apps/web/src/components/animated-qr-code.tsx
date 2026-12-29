@@ -112,7 +112,7 @@ export function AnimatedQRCode({
       y: (nearestY - rect.top) * scale - QUIET_ZONE,
     });
     // Only the moment play turns on matters; the wave is fixed by then
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [play]);
 
   const cells = useMemo<Cell[]>(

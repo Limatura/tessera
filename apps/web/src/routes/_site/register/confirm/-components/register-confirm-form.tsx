@@ -79,7 +79,7 @@ export function RegisterConfirmForm({
       }
     );
     // confirmRegistration is a stable mutate object; rerun only when the token changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps, react/exhaustive-effect-dependencies
   }, [token]);
 
   const content = useMemo(() => {

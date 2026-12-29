@@ -183,7 +183,7 @@ function resolveColorValue(raw: string, style: CSSStyleDeclaration): string {
   if (raw.startsWith("--")) {
     return style.getPropertyValue(raw).trim();
   }
-  return raw.replace(VAR_PATTERN, (...args) => {
+  return raw.replaceAll(VAR_PATTERN, (...args) => {
     const groups = args.at(-1) as { name?: string } | undefined;
     const name = groups?.name ?? "";
     return style.getPropertyValue(name).trim();

@@ -258,7 +258,7 @@ function toBase64Url(bytes: Uint8Array) {
   return btoa(binary)
     .replaceAll("+", "-")
     .replaceAll("/", "_")
-    .replace(/=+$/u, "");
+    .replace(/[=]+$/u, "");
 }
 
 function fromBase64Url(text: string) {

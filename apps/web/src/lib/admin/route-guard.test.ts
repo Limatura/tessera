@@ -53,10 +53,9 @@ for (const file of readdirSync(ROUTES_DIR, { recursive: true })) {
 }
 
 async function redirectOf(guard: Promise<unknown>) {
-  const thrown = await guard.then(
-    () => null,
-    (error: unknown) => error as { options: Record<string, unknown> }
-  );
+  const thrown = await guard
+    .then(() => null)
+    .catch((error: unknown) => error as { options: Record<string, unknown> });
   if (thrown === null) {
     return null;
   }

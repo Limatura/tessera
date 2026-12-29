@@ -1,5 +1,5 @@
 import { fromHtml } from "@takumi-rs/helpers/html";
-import init, { Renderer } from "@takumi-rs/wasm";
+import { init, Renderer } from "@takumi-rs/wasm";
 import wasmUrl from "@takumi-rs/wasm/takumi_wasm_bg.wasm?url";
 
 import { CARD_HEIGHT, CARD_WIDTH } from "./og-card";

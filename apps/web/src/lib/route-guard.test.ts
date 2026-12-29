@@ -30,10 +30,9 @@ function fakeClient({ account, status }: FakeCache = {}) {
 
 /** Runs a guard and returns the redirect options it threw, or `null`. */
 async function redirectOf(guard: Promise<unknown>) {
-  const thrown = await guard.then(
-    () => null,
-    (error: unknown) => error as { options: Record<string, unknown> }
-  );
+  const thrown = await guard
+    .then(() => null)
+    .catch((error: unknown) => error as { options: Record<string, unknown> });
   if (thrown === null) {
     return null;
   }
