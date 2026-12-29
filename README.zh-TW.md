@@ -16,6 +16,7 @@
 
 <p align="center">
   <a href="https://railway.com/deploy/tessera"><img src="https://railway.com/button.svg" alt="Deploy on Railway" /></a>
+  <a href="https://weeny.cloud/deploy/tessera"><img src="https://weeny.cloud/deploy-on-weeny-cloud.svg" alt="Deploy on Weeny Cloud" /></a>
 </p>
 
 https://github.com/user-attachments/assets/f1c95b78-8561-4184-9616-c57e3fa3bc5a
@@ -169,6 +170,11 @@ echo "hello" | curl -T - https://share.example.com/
 - [使用與架設指南](https://github.com/Limatura/tessera-docs)
 - [伺服器內部說明](apps/server/README.md)，以及 [docs/](docs/README.md) 裡的設計筆記
 - [API 規格](openapi.json)，由伺服器程式碼產生
+
+## 隱私與內容規範
+
+- [隱私權政策](PRIVACY.md)
+- [內容規範與檢舉方式](CONTENT_POLICY.md)
 
 ## 參與貢獻
 

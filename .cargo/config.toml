@@ -5,3 +5,13 @@
 # its queries at runtime, so that machinery (the environment variable, the
 # `.sqlx` directory, the "did you run `cargo sqlx prepare`" step) is gone.
 # Nothing replaces it: `cargo build` needs no database.
+
+# Link the C runtime into the Windows binaries instead of loading
+# `VCRUNTIME140.dll` at start-up. `tess` is shipped as a single portable exe
+# (winget, a zip), so it must run on a machine that has no Visual C++
+# Redistributable; without this it exits with 0xC0000135 (DLL not found).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.aarch64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]
