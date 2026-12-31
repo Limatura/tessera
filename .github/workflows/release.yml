@@ -129,7 +129,7 @@ jobs:
 
       - name: Checksums
         run: |
-          cp scripts/install.sh dist/
+          cp scripts/install.sh scripts/install.ps1 dist/
           (cd dist && sha256sum -- * > SHA256SUMS)
           cat dist/SHA256SUMS
 
@@ -153,6 +153,12 @@ jobs:
             echo
             echo '```sh'
             echo "curl -fsSL https://github.com/$REPO/releases/download/v$VERSION/install.sh | sh -s -- --version $VERSION"
+            echo '```'
+            echo
+            echo "On Windows, in PowerShell:"
+            echo
+            echo '```powershell'
+            echo "\$env:TESS_VERSION='$VERSION'; irm https://github.com/$REPO/releases/download/v$VERSION/install.ps1 | iex"
             echo '```'
             echo
             echo "Or download \`tess\` for your platform below. The server is also attached, for running without Docker."
